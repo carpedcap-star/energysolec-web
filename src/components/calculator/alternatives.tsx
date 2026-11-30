@@ -10,6 +10,13 @@ export function summaryOf(a: Alternative): AlternativeSummary {
   return { currentMonthlyUsd: cur, residualMonthlyUsd: res, savingMonthlyUsd: sav, savingYearUsd: sav * 12, investmentUsd: inv, paybackYears: sav > 0 ? inv / (sav * 12) : null };
 }
 
+/** Rótulo de la inversión: «IVA incl.» solo si el IVA configurado es mayor que 0 %. */
+export function investmentLabel(r: Pick<StudyResult, 'vatRate'>) {
+  const v = r.vatRate;
+  if (v == null) return 'Inversión (IVA incl.)';   // estudios anteriores: siempre se calcularon con IVA
+  return v > 0 ? `Inversión (IVA ${Math.round(v * 1000) / 10} % incl.)` : 'Inversión (IVA 0 %)';
+}
+
 const SOURCE: Record<string, string> = {
   planillas_12: 'promedio de tus últimas 12 planillas', planilla: 'tu planilla (referencia preliminar)', declarada: 'el valor que indicaste', estimada: 'estimado con la tarifa oficial',
 };
@@ -29,7 +36,7 @@ export function AlternativesComparison({ r }: { r: StudyResult }) {
             <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
               <Big l="Potencia recomendada" v={fmtKwp(rec.kwp)} />
               <Big l="Paneles" v={String(rec.modules)} />
-              <Big l="Inversión (IVA incl.)" v={fmtUsd(s.investmentUsd)} />
+              <Big l={investmentLabel(r)} v={fmtUsd(s.investmentUsd)} />
               <Big l="Retorno simple" v={fmtYears(s.paybackYears)} accent sub={PAYBACK_RATING_LABEL[paybackRating(s.paybackYears)]} />
               <Big l="Ahorro mensual" v={fmtUsd(s.savingMonthlyUsd)} accent />
               <Big l="Ahorro anual" v={fmtUsd(s.savingYearUsd)} accent />
@@ -37,6 +44,11 @@ export function AlternativesComparison({ r }: { r: StudyResult }) {
               <Big l="Hoy pagas" v={`${fmtUsd(s.currentMonthlyUsd)}/mes`} />
             </div>
           </div>
+          {r.netBalanceOption && rec.key === 'onGrid' && r.netBalanceOption.savingMonthlyUsd > s.savingMonthlyUsd + 0.5 && (
+            <p className="border-b border-line bg-sky-50 px-5 py-3 text-sm text-ink sm:px-6">
+              <b>Con balance neto (Regulación ARCONEL-005/24):</b> si registras tu sistema con la distribuidora, tus excedentes se acreditan en kWh. Con {fmtKwp(r.netBalanceOption.kwp)} ({r.netBalanceOption.modules} paneles) ahorrarías {fmtUsd(r.netBalanceOption.savingMonthlyUsd)} al mes, pagarías unos {fmtUsd(r.netBalanceOption.residualMonthlyUsd)} y recuperarías la inversión de {fmtUsd(r.netBalanceOption.investmentUsd)} en {fmtYears(r.netBalanceOption.paybackYears)} ({PAYBACK_RATING_LABEL[paybackRating(r.netBalanceOption.paybackYears)].toLowerCase()}). El trámite lo gestiona tu asesor.
+            </p>
+          )}
           {r.paybackOptimization?.improves && (
             <p className="border-b border-line bg-amber-50 px-5 py-3 text-sm text-amber-950 sm:px-6">
               Con {fmtKwp(r.paybackOptimization.kwp)} ({r.paybackOptimization.modules} paneles) el retorno bajaría a {fmtYears(r.paybackOptimization.paybackYears)}: inversión {fmtUsd(r.paybackOptimization.investmentUsd)} y ahorro de {fmtUsd(r.paybackOptimization.savingMonthlyUsd)} al mes. Tu asesor puede ajustar la propuesta.
@@ -61,7 +73,7 @@ export function AlternativesComparison({ r }: { r: StudyResult }) {
                 <dl className="mt-4 grid gap-2 text-sm">
                   <Row k="Potencia" v={fmtKwp(a.kwp)} />
                   <Row k="Paneles" v={String(a.modules)} />
-                  <Row k="Inversión (IVA incl.)" v={fmtUsd(x.investmentUsd)} strong />
+                  <Row k={investmentLabel(r)} v={fmtUsd(x.investmentUsd)} strong />
                   <Row k="Ahorro mensual" v={fmtUsd(x.savingMonthlyUsd)} strong />
                   <Row k="Ahorro anual" v={fmtUsd(x.savingYearUsd)} />
                   <Row k="Factura después" v={a.key === 'offGrid' ? 'Sin planilla eléctrica' : `${fmtUsd(x.residualMonthlyUsd)}/mes`} />

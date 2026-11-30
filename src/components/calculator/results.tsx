@@ -6,7 +6,7 @@ import { fmtKwp, fmtNum, fmtUsd, fmtYears } from '@/lib/format';
 import { waLink } from '@/lib/site';
 import { IconWhatsapp } from '../icons';
 import { track } from '../consent';
-import { AlternativesComparison } from './alternatives';
+import { AlternativesComparison, investmentLabel } from './alternatives';
 
 /** Resultados para el cliente: lo esencial a la vista; VAN, TIR y detalles técnicos van en el informe PDF. */
 export function StudyResults({ r, code, token }: { r: StudyResult; code: string; token: string }) {
@@ -46,7 +46,7 @@ export function StudyResults({ r, code, token }: { r: StudyResult; code: string;
       {legacy && (
         <div className="card grid gap-px overflow-hidden bg-line sm:grid-cols-2 lg:grid-cols-4">
           {([
-            [fmtKwp(z.kwp), 'Potencia'], [String(z.modules), 'Paneles'], [fmtUsd(f.capex.total), 'Inversión (IVA incl.)'], [fmtUsd(f.savingMonthYear1), 'Ahorro mensual'],
+            [fmtKwp(z.kwp), 'Potencia'], [String(z.modules), 'Paneles'], [fmtUsd(f.capex.total), investmentLabel(r)], [fmtUsd(f.savingMonthYear1), 'Ahorro mensual'],
             [fmtUsd(f.savingYear1), 'Ahorro anual'], [`${fmtUsd(f.billAfterYear / 12)}/mes`, 'Factura residual'], [fmtYears(f.simplePayback), 'Retorno simple'], [`${fmtNum(z.areaM2, 0)} m²`, 'Superficie'],
           ] as [string, string][]).map(([v, l]) => <div key={l} className="bg-white p-5"><p className="font-display text-xl font-bold tabular-nums">{v}</p><p className="mt-1 text-xs text-muted">{l}</p></div>)}
         </div>

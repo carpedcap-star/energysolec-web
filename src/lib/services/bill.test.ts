@@ -89,10 +89,24 @@ describe('toCalculatorInput', () => {
     expect(r).toMatchObject({ input: 'bill', monthlyBillUsd: '40' });
     expect(r.warnings.join(' ')).toMatch(/basura/);
   });
-  it('avisa si el precio implícito por kWh es inverosímil', () => {
-    const r = toCalculatorInput(sanitizeExtraction({ ...empty, energy_kwh: 100, electricity_usd: 300 }), 'rapida');
-    if ('error' in r) throw new Error(r.error);
-    expect(r.warnings.join(' ')).toMatch(/poco habitual/);
+  it('un kWh incoherente con lo facturado (lectura del medidor o promedio diario) no se usa: se estima con el valor', () => {
+    const daily = toCalculatorInput(sanitizeExtraction({ ...empty, energy_kwh: 32, electricity_usd: 189 }), 'rapida');
+    if ('error' in daily) throw new Error(daily.error);
+    expect(daily.input).toBe('bill');
+    expect(daily.monthlyBillUsd).toBe('189');
+    expect(daily.warnings.join(' ')).toMatch(/no es coherente con el valor de tu planilla/);
+    const meter = toCalculatorInput(sanitizeExtraction({ ...empty, energy_kwh: 45231, electricity_usd: 189 }), 'rapida');
+    if ('error' in meter) throw new Error(meter.error);
+    expect(meter.input).toBe('bill');
+    // Historial de lecturas acumuladas: el promedio no se parece al consumo del mes.
+    const hist = toCalculatorInput(sanitizeExtraction({ ...empty, energy_kwh: 950, electricity_usd: 189, billing_period: '2026-10', history: months('2026-05', 5, (i) => 40000 + i * 950) }), 'rapida');
+    if ('error' in hist) throw new Error(hist.error);
+    expect(hist.input).toBe('bill');
+    // Coherente: se usa el kWh leído.
+    const ok = toCalculatorInput(sanitizeExtraction({ ...empty, energy_kwh: 950, electricity_usd: 189 }), 'rapida');
+    if ('error' in ok) throw new Error(ok.error);
+    expect(ok.input).toBe('kwh');
+    expect(ok.monthlyKwh).toBe('950');
   });
   it('sin ningún dato útil devuelve error', () => {
     expect(toCalculatorInput(sanitizeExtraction(empty), 'rapida')).toHaveProperty('error');

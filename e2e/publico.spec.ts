@@ -84,7 +84,7 @@ test.describe('sitio público', () => {
     await page.getByRole('button', { name: 'Ver mi estudio y recibirlo por correo' }).click();
     await page.waitForURL(/\/calculadora\/estudio\/ESE-\d{4}-\d{6}\?t=/);
     for (const n of ['Energy On Grid', 'Energy Hybrid', 'Energy Off Grid']) await expect(page.getByRole('heading', { name: n })).toBeVisible();
-    for (const l of ['Potencia recomendada', 'Inversión (IVA incl.)', 'Ahorro mensual', 'Ahorro anual', 'Factura estimada después', 'Retorno simple'])
+    for (const l of ['Potencia recomendada', 'Inversión (IVA 15 % incl.)', 'Ahorro mensual', 'Ahorro anual', 'Factura estimada después', 'Retorno simple'])
       await expect(page.getByText(l, { exact: true }).first()).toBeVisible();
     await expect(page.getByText('$520/mes')).toBeVisible();
     await expect(page.getByText(/^VAN$|^TIR$/)).toHaveCount(0);

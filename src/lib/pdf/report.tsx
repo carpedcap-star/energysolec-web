@@ -6,7 +6,7 @@ import { getContact } from '../site-settings';
 import type { Study } from '../data/types';
 import type { StudyInput } from '../engine/study';
 import { SITE } from '../site';
-import { summaryOf } from '@/components/calculator/alternatives';
+import { investmentLabel, summaryOf } from '@/components/calculator/alternatives';
 import { PAYBACK_RATING_LABEL, paybackRating } from '../engine/alternatives';
 import { fmtKwh, fmtKwp, fmtNum, fmtPct, fmtUsd, fmtYears, MONTHS_ES } from '../format';
 
@@ -100,7 +100,7 @@ function AlternativesTable({ r }: { r: Study['results'] }) {
     ['Área requerida', (a) => `${fmtNum(a.areaM2, 0)} m²`],
     ['Generación año 1', (a) => fmtKwh(a.annualGenerationKwh)],
     ['Cobertura del consumo', (a) => fmtPct(a.coverage)],
-    ['Inversión (IVA incl.)', (a) => fmtUsd(summaryOf(a).investmentUsd)],
+    [investmentLabel(r), (a) => fmtUsd(summaryOf(a).investmentUsd)],
     ['Factura mensual actual', (a) => fmtUsd(summaryOf(a).currentMonthlyUsd)],
     ['Factura mensual con el sistema', (a) => (a.key === 'offGrid' ? 'Sin conexión' : fmtUsd(summaryOf(a).residualMonthlyUsd))],
     ['Ahorro mensual / anual', (a) => `${fmtUsd(summaryOf(a).savingMonthlyUsd)} / ${fmtUsd(summaryOf(a).savingYearUsd)}`],
@@ -190,10 +190,13 @@ function StudyDoc({ study, contact, company }: { study: Study; contact: ReportCo
             <Kpi v={fmtUsd(onSum.savingMonthlyUsd)} l="Ahorro mensual" />
           </View>
           <View style={s.row}>
-            <Kpi v={fmtUsd(onSum.investmentUsd)} l="Inversión (IVA incl.)" />
+            <Kpi v={fmtUsd(onSum.investmentUsd)} l={investmentLabel(r)} />
             <Kpi v={fmtUsd(onSum.savingYearUsd)} l="Ahorro anual" />
             <Kpi v={fmtYears(onSum.paybackYears)} l={`Retorno simple (bruto) · ${PAYBACK_RATING_LABEL[paybackRating(onSum.paybackYears)]}`} />
           </View>
+          {r.netBalanceOption && (
+            <Text style={s.note}>{`Balance neto (Regulación ARCONEL-005/24): sin compensación se exporta el ${fmtPct(r.netBalanceOption.exportedShareNoComp)} de la generación y vale $0. Si el cliente registra su sistema con la distribuidora (créditos en kWh), con ${fmtKwp(r.netBalanceOption.kwp)} (${r.netBalanceOption.modules} paneles) el ahorro sería ${fmtUsd(r.netBalanceOption.savingMonthlyUsd)}/mes y el retorno simple ${fmtYears(r.netBalanceOption.paybackYears)} (inversión ${fmtUsd(r.netBalanceOption.investmentUsd)}).`}</Text>
+          )}
           {r.paybackOptimization && (
             <Text style={s.note}>{r.paybackOptimization.improves
               ? `Optimización evaluada: con ${fmtKwp(r.paybackOptimization.kwp)} (${r.paybackOptimization.modules} paneles) el retorno simple sería ${fmtYears(r.paybackOptimization.paybackYears)} (inversión ${fmtUsd(r.paybackOptimization.investmentUsd)}, ahorro ${fmtUsd(r.paybackOptimization.savingMonthlyUsd)}/mes).`
@@ -201,7 +204,7 @@ function StudyDoc({ study, contact, company }: { study: Study; contact: ReportCo
           )}
         </>) : (
           <View style={s.row}>
-            <Kpi v={fmtUsd(b.capex.total)} l="Inversión estimada (IVA incl.)" />
+            <Kpi v={fmtUsd(b.capex.total)} l={investmentLabel(r)} />
             <Kpi v={fmtUsd(b.savingMonthYear1)} l="Ahorro mensual promedio" />
             <Kpi v={fmtUsd(b.savingYear1)} l="Ahorro año 1" />
             <Kpi v={fmtYears(b.simplePayback)} l="Retorno simple" />

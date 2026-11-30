@@ -151,3 +151,31 @@ describe('retorno: clasificación comercial y búsqueda de una potencia mejor', 
   });
 });
 const paybackOf = (y: number | null) => (y == null || y > 7 ? 'optimizar' : y > 5 ? 'moderado' : y > 3 ? 'atractivo' : 'excelente');
+
+describe('caso residencial ESE-2026-000010: $189 al mes y 50 m² de techo', () => {
+  const P0 = CalcParams.parse({ ...GERENCIA, pricing: { ...GERENCIA.pricing, vatOnCapex: 0, minimumProjectUsd: 0 } });
+  const run = (p: CalcParams, kwh: number) => runStudy(StudyInput.parse({ mode: 'rapida', segment: 'residencial', objective: 'reducir_factura', province: 'Guayas', monthlyKwh: kwh, billedMonthlyUsd: 189, billedMonths: 1, surfaces: [{ type: 'techo_metalico', areaM2: 50 }] }), flat(1242), selectTariff({ segment: 'residencial', province: 'Guayas', monthlyKwh: kwh, p }), p);
+  it('sin compensación: se dimensiona por el consumo diurno y se evalúa además el balance neto 005/24', () => {
+    const r = run(P0, 1300);
+    const on = r.alternatives!.find((a) => a.key === 'onGrid')!;
+    expect(on.modules).toBeLessThan(Math.floor(50 / 6 / 0.73));        // limitado por el consumo de día, no por el techo
+    const nb = r.netBalanceOption!;
+    expect(nb.modules).toBe(Math.floor(50 / 6 / 0.73));                // 11 paneles: el techo es el límite
+    expect(nb.savingMonthlyUsd).toBeGreaterThan(on.summary!.savingMonthlyUsd);
+    expect(nb.residualMonthlyUsd).toBeGreaterThan(0);                  // la factura nunca llega a cero
+    expect(nb.investmentUsd).toBeCloseTo(nb.kwp * 850, 0);             // tramo hasta 20 kWp, IVA 0 %
+    expect(nb.exportedShareNoComp).toBeGreaterThan(0);
+  });
+  it('con balance neto configurado por Gerencia ya no se calcula la opción aparte', () => {
+    const p = CalcParams.parse({ ...P0, financial: { ...P0.financial, exportCompensation: 'net_balance' } });
+    const r = run(p, 1300);
+    expect(r.netBalanceOption).toBeNull();
+    expect(r.alternatives!.find((a) => a.key === 'onGrid')!.modules).toBe(11);
+  });
+  it('rótulo de la inversión según el IVA configurado', async () => {
+    const { investmentLabel } = await import('../../components/calculator/alternatives');
+    expect(investmentLabel({ vatRate: 0 })).toBe('Inversión (IVA 0 %)');
+    expect(investmentLabel({ vatRate: 0.15 })).toBe('Inversión (IVA 15 % incl.)');
+    expect(run(P0, 1300).vatRate).toBe(0);
+  });
+});

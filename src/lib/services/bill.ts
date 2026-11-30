@@ -39,7 +39,7 @@ export const BillExtraction = z.object({
   distributor: z.string().nullable().describe('Empresa distribuidora que emite la planilla, tal como aparece'),
   tariff_category: z.string().nullable().describe('Tarifa o categoría (p. ej. Residencial, Comercial BT, Industrial MT con demanda)'),
   billing_period: z.string().nullable().describe('Mes facturado en formato AAAA-MM'),
-  energy_kwh: z.number().nullable().describe('Consumo de energía del período facturado, en kWh'),
+  energy_kwh: z.number().nullable().describe('Consumo de energía del MES facturado en kWh (diferencia de lecturas × factor). NO la lectura del medidor, NO el promedio diario, NO el consumo de otro mes del historial'),
   electricity_usd: z.number().nullable().describe('Valor del servicio eléctrico en USD (energía, demanda, comercialización, subsidios e impuestos del servicio), SIN tasas de terceros como recolección de basura, bomberos o alumbrado público'),
   total_usd: z.number().nullable().describe('Total a pagar de la planilla en USD, incluidas las tasas de terceros'),
   demand_kw: z.number().nullable().describe('Demanda facturada en kW, solo si la planilla la muestra'),
@@ -343,12 +343,15 @@ export function toCalculatorInput(d: BillData, mode: CalcMode): BillCalcInput | 
     return { error: 'No encontramos el consumo ni el valor en tu planilla. Revisa que sea legible o ingresa tus datos manualmente.' };
   }
 
-  // Coherencia entre energía y valor (precio medio implícito).
-  const kwhRef = d.energyKwh;
-  if (kwhRef && usd) {
-    const price = usd / kwhRef;
-    if (price < 0.03 || price > 0.5)
-      warnings.push(`El valor y el consumo leídos dan $${price.toFixed(2)} por kWh, una cifra poco habitual: revisa ambos datos.`);
+  // Coherencia entre energía y valor (precio medio implícito). Un kWh incoherente con lo facturado suele ser una lectura
+  // del medidor, un promedio diario o el consumo de otro mes: no se usa; el consumo se estima con el valor facturado.
+  const used = out.input === 'kwh' ? Number(out.monthlyKwh) : out.input === 'history' ? window.reduce((s, h) => s + h.kwh, 0) / 12 : null;
+  const check = d.energyKwh ?? used;
+  const price = check && usd ? usd / check : null;
+  const histOff = used != null && d.energyKwh != null && (used > d.energyKwh * 4 || used < d.energyKwh / 4);
+  if (usd != null && ((price != null && (price < PLAUSIBLE_USD_PER_KWH[0] || price > PLAUSIBLE_USD_PER_KWH[1])) || histOff)) {
+    warnings.push(`El consumo leído (${Math.round((histOff ? used : check)!).toLocaleString('es-EC')} kWh) no es coherente con el valor de tu planilla ($${usd.toFixed(2)}): parece una lectura del medidor, un promedio diario o el consumo de otro mes. Estimamos tu consumo con el valor facturado y la tarifa oficial.`);
+    out = { ...out, input: 'bill', monthlyKwh: '', monthlyBillUsd: fmt(usd), history: Array(12).fill(''), periodKwh: null, serviceKwh: null };
   }
   if (d.previousBalanceUsd && d.previousBalanceUsd > 0) warnings.push('Tu planilla incluye saldos de meses anteriores: no los tomamos como consumo.');
   if (d.creditsKwh) warnings.push(`Tu planilla muestra ${Math.round(d.creditsKwh)} kWh de créditos de energía: ya tienes generación propia; un asesor revisará tu caso.`);
@@ -379,6 +382,9 @@ export function billedReference(d: Pick<BillData, 'billedHistory' | 'totalUsd' |
   const one = d.totalUsd ?? d.electricityUsd;
   return { billedUsd: one, billedMonths: one != null ? 1 : 0 };
 }
+
+/** Precio medio por kWh plausible en Ecuador (servicio eléctrico ÷ kWh del mes), con subsidios y tarifas altas incluidas. */
+export const PLAUSIBLE_USD_PER_KWH = [0.03, 0.6] as const;
 
 // ---------------------------------------------------------------- Confirmación
 /** Lo que el cliente confirmó (se guarda junto a la propuesta de la IA para auditar diferencias). */

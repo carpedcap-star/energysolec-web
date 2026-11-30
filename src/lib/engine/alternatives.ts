@@ -198,8 +198,11 @@ export function computeAlternatives(i: AlternativesInput): { surfaces: SurfaceRe
     const f = evaluateInvestment({ p, scenario: 'base', system: 'onGrid', kwp: kw, batteryKwh: 0, year1: { saving: before - after, before, after, generationKwh: sum(y.flows.map((x) => x.pvKwh)) } });
     if (f.npv > bestNpv) { bestNpv = f.npv; optimal = kw; }
   }
-  // D. Recomendada: la óptima si es rentable; si ninguna lo es, la ideal disponible (y se advierte).
-  const recommendedKwp = bestNpv > 0 ? optimal : cap;
+  // D. Recomendada: la que más reduce la factura dentro de los límites técnicos y normativos (consumo de las horas de sol
+  // sin compensación; consumo anual con balance neto 005/24, art. 9; superficie disponible). La de mayor VAN queda como
+  // dato (`optimalKwp`) y, si el retorno supera 5 años, el estudio busca una potencia de menor retorno.
+  void bestNpv;
+  const recommendedKwp = cap;
   const surfaces: SurfaceResult = {
     idealKwp: r2(ideal), maxKwp: maxKwp == null ? null : r2(maxKwp), optimalKwp: r2(optimal), recommendedKwp: r2(recommendedKwp), areaKnown,
     requiredAreaM2: Math.round(m2For(ideal)), perSurface,

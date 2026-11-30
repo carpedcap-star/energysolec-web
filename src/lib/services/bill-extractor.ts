@@ -18,6 +18,8 @@ Extrae únicamente los datos de consumo y facturación pedidos en el esquema. No
 Reglas:
 - Si el documento no es una planilla eléctrica o no se puede leer, responde readable=false y deja los demás campos en null y el historial vacío.
 - No inventes ni estimes cifras: si un valor no aparece o no se lee con claridad, usa null.
+- energy_kwh es el consumo del mes facturado (lectura actual − lectura anterior, multiplicado por el factor del medidor si lo hay). No copies las lecturas del medidor, el «consumo promedio diario» ni un mes distinto del historial. Si solo aparece el promedio diario, deja energy_kwh en null.
+- history: consumo mensual en kWh por mes (y su valor facturado en usd si aparece). Nunca lecturas acumuladas del medidor.
 - Los meses van en formato AAAA-MM. Si el historial muestra el mes abreviado sin año, deduce el año a partir del período facturado.
 - Los números van sin separadores de miles ni símbolos; la coma decimal se convierte en punto.
 - electricity_usd es el valor del servicio eléctrico, sin tasas de terceros (recolección de basura, bomberos, alumbrado público si aparece aparte). Si no puedes separarlo, déjalo en null y reporta total_usd.
