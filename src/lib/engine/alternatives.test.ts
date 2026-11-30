@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PARAMS, type CalcParams } from './params';
+import { DEFAULT_PARAMS, m2PerKwp, type CalcParams } from './params';
 import { computeAlternatives, type AlternativesInput } from './alternatives';
 import { loadShape, nightShare, pvShape, simulateMonth } from './energy';
 import { capex } from './finance';
@@ -45,7 +45,7 @@ describe('simulación horaria', () => {
 describe('alternativas', () => {
   it('superficie suficiente: potencia ideal, máxima y cobertura', () => {
     const r = computeAlternatives(base());
-    expect(r.surfaces.maxKwp).toBeCloseTo(60 / 6, 6);
+    expect(r.surfaces.maxKwp).toBeCloseTo(60 / m2PerKwp(P.technical, 'techo_inclinado'), 1);
     expect(r.surfaces.idealKwp).toBeGreaterThan(0);
     const on = r.alternatives.find((a) => a.key === 'onGrid')!;
     expect(on.kwp).toBeLessThanOrEqual(r.surfaces.maxKwp! + 1e-9);
@@ -59,12 +59,12 @@ describe('alternativas', () => {
     expect(r.surfaces.additionalKwp).toBeGreaterThan(0);
     expect(r.surfaces.additionalAreaM2).toBeGreaterThan(0);
     expect(r.surfaces.coverageReachable).not.toBeNull();
-    expect(r.alternatives[0].kwp).toBeLessThanOrEqual(2 + 1e-9);
+    expect(r.alternatives[0].kwp).toBeLessThanOrEqual(r.surfaces.maxKwp! + 1e-9);
   });
   it('área desconocida: potencia ideal y área requerida, con aviso', () => {
     const r = computeAlternatives(base({ surfaces: [{ type: 'losa', areaM2: null }] }));
     expect(r.surfaces.maxKwp).toBeNull();
-    expect(r.surfaces.requiredAreaM2).toBeCloseTo(r.surfaces.idealKwp * 12, -1);
+    expect(r.surfaces.requiredAreaM2).toBeCloseTo(r.surfaces.idealKwp * m2PerKwp(P.technical, 'losa'), -1);
     expect(r.alternatives[0].warnings.join(' ')).toMatch(/No conocemos el área/);
   });
   it('superficies mixtas: el costo usa el sobreprecio de cada estructura', () => {

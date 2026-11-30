@@ -72,7 +72,7 @@ test.describe('sitio público', () => {
     await page.getByLabel('Provincia *').selectOption('Guayas');
     await page.getByLabel('Cantón o ciudad').fill('Guayaquil');
     await expect(page.getByLabel('Empresa distribuidora')).toContainText('Según mi ubicación: CNEL EP Guayaquil');
-    await page.getByLabel('Cubierta o techo').check();
+    await page.getByLabel('Techo metálico').check();
     await page.getByLabel('Terreno o piso').check();
     await page.getByLabel('Losa de hormigón').check();
     await page.locator('#a-techo_metalico').fill('150');

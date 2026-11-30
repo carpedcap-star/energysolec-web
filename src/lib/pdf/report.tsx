@@ -87,7 +87,7 @@ function CashflowChart({ cum }: { cum: number[] }) {
 /** La Helvetica estándar del PDF (WinAnsi) no trae ≈, →, ≤, ≥ ni subíndices: se reemplazan en los textos del motor. */
 const pdfSafe = (t: string) => t.replace(/≈/g, 'aprox.').replace(/→/g, 'a').replace(/≤/g, '<=').replace(/≥/g, '>=').replace(/₂/g, '2');
 
-const SURFACE_LABEL: Record<string, string> = { techo_metalico: 'Cubierta o techo', techo_inclinado: 'Techo inclinado (teja)', losa: 'Losa de hormigón', terreno: 'Terreno o piso' };
+const SURFACE_LABEL: Record<string, string> = { techo_metalico: 'Techo metálico', techo_inclinado: 'Techo de teja o fibrocemento', losa: 'Losa de hormigón', terreno: 'Terreno (estructura hincada)' };
 
 type Alt = NonNullable<Study['results']['alternatives']>[number];
 function AlternativesTable({ r }: { r: Study['results'] }) {

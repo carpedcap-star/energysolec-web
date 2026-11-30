@@ -32,11 +32,11 @@ export const PARAM_SECTIONS: ParamSection[] = [
   },
   {
     id: 'implantacion', title: 'Tipo de implantación',
-    intro: 'Área que ocupa cada kWp (factor de ocupación) por tipo de superficie, y adicional por kWp sin IVA solo si el precio llave en mano NO incluye esa estructura (con 0 no se suma nada).',
+    intro: 'Paneles por superficie = área × aprovechamiento ÷ (largo × ancho del panel). Adicional por kWp sin IVA solo si el precio llave en mano NO incluye esa estructura (con 0 no se suma nada).',
     fields: [
       ...MOUNTING_PRICE_KEYS.map((k) => num(`pricing.mountingUsdPerKwp.${k}`, `Adicional: ${MOUNTING_LABEL[k]}`, 'USD/kWp')),
-      ...([['techo_metalico', 'techo de metal'], ['techo_inclinado', 'techo inclinado'], ['losa', 'losa'], ['terreno', 'terreno']] as const)
-        .map(([k, l]) => num(`technical.mountingM2PerKwp.${k}`, `Área por kWp en ${l}`, 'm²/kWp', k === 'losa' || k === 'terreno' ? 'Estructura inclinada: incluye separación entre filas.' : undefined)),
+      ...([['techo_metalico', 'techo metálico'], ['techo_inclinado', 'techo de teja o fibrocemento'], ['losa', 'losa'], ['terreno', 'terreno con estructura hincada']] as const)
+        .map(([k, l]) => pct(`technical.surfaceUtilization.${k}`, `Aprovechamiento de ${l}`, 'Fracción del área que ocupan los paneles (retiros, pasillos, separación entre filas). Preliminar hasta la visita.')),
       { path: 'technical.groundLast', label: 'Usar el terreno solo después de cubiertas y losas', kind: 'bool', hint: 'Si el cliente indica varias superficies, se llenan primero los techos y losas.' },
     ],
   },
@@ -62,9 +62,8 @@ export const PARAM_SECTIONS: ParamSection[] = [
     id: 'tecnicos', title: 'Diseño del sistema',
     fields: [
       num('technical.moduleWp', 'Potencia del módulo de referencia', 'Wp', undefined, '1'),
-      num('technical.moduleAreaM2', 'Área del módulo', 'm²'),
-      num('technical.roofM2PerKwp', 'Área en cubierta por kWp (cálculo general)', 'm²/kWp', 'Incluye pasillos y retiros. Las alternativas usan el área por tipo de implantación.'),
-      num('technical.groundM2PerKwp', 'Área en suelo por kWp (cálculo general)', 'm²/kWp'),
+      num('technical.moduleLengthM', 'Largo del módulo (ficha técnica)', 'm'),
+      num('technical.moduleWidthM', 'Ancho del módulo (ficha técnica)', 'm'),
       num('technical.dcAcRatio', 'Relación CC/CA', '', 'Entre 0,8 y 1,6.'),
       num('technical.gridCo2KgPerKwh', 'Factor de emisión del SNI', 'kg CO₂/kWh', 'Usa el factor oficial vigente (MAATE/CENACE).'),
     ],

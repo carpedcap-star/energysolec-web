@@ -1,4 +1,4 @@
-import type { CalcParams } from './params';
+import { m2PerKwp, type CalcParams } from './params';
 import { DEFAULT_PEAK, WEEKEND_FACTOR, daysInMonth, loadShape, nightShare, simulateMonth, type Battery, type MonthFlows, type PeakHours, type Segment } from './energy';
 import { evaluateInvestment, type FinanceResult, type MountingPriceKey, type ScenarioName } from './finance';
 import { roundInverter } from './solar';
@@ -81,7 +81,7 @@ export function onGridAt(i: AlternativesInput, kwp: number) {
   const y = simulateYear(i, kwp, null);
   const before = sum(y.before.map((b) => b.total)), after = sum(y.after.map((b) => b.total));
   const ordered = [...i.surfaces].sort((a, b) => (i.p.technical.groundLast && a.type === 'terreno' ? 1 : 0) - (i.p.technical.groundLast && b.type === 'terreno' ? 1 : 0));
-  const per = ordered.map((x) => ({ type: x.type, areaM2: x.areaM2, maxKwp: x.areaM2 != null && x.areaM2 > 0 ? x.areaM2 / i.p.technical.mountingM2PerKwp[x.type] : null, usedKwp: 0 }));
+  const per = ordered.map((x) => ({ type: x.type, areaM2: x.areaM2, maxKwp: x.areaM2 != null && x.areaM2 > 0 ? x.areaM2 / m2PerKwp(i.p.technical, x.type) : null, usedKwp: 0 }));
   const f = evaluateInvestment({ p: i.p, scenario: 'base', system: 'onGrid', kwp, batteryKwh: 0, mountingKwp: mountingSplit(i, kwp, per), year1: { saving: before - after, before, after, generationKwh: sum(y.flows.map((x) => x.pvKwh)) } });
   const coverage = (sum(y.flows.map((x) => x.selfKwh + x.batteryToLoadKwh)) + sum(y.creditsUsed)) / sum(i.monthlyKwh);
   return { before, after, saving: before - after, investment: f.capex.total, coverage, generation: sum(y.flows.map((x) => x.pvKwh)) };
@@ -183,12 +183,12 @@ export function computeAlternatives(i: AlternativesInput): { surfaces: SurfaceRe
   // Orden de uso: con `groundLast`, cubiertas y losas antes que el terreno; dentro de cada grupo, primero las de área conocida.
   const rank = (x: SurfaceInput) => (t.groundLast && x.type === 'terreno' ? 2 : 0) + (x.areaM2 == null ? 1 : 0);
   const ordered = [...i.surfaces].sort((a, b) => rank(a) - rank(b));
-  const perSurface: SurfaceResult['perSurface'] = ordered.map((x) => ({ type: x.type, areaM2: x.areaM2, maxKwp: x.areaM2 != null && x.areaM2 > 0 ? x.areaM2 / t.mountingM2PerKwp[x.type] : null, usedKwp: 0 }));
+  const perSurface: SurfaceResult['perSurface'] = ordered.map((x) => ({ type: x.type, areaM2: x.areaM2, maxKwp: x.areaM2 != null && x.areaM2 > 0 ? x.areaM2 / m2PerKwp(t, x.type) : null, usedKwp: 0 }));
   const areaKnown = perSurface.length > 0 && perSurface.every((x) => x.maxKwp != null);
   const maxKwp = areaKnown ? sum(perSurface.map((x) => x.maxKwp!)) : null;
   const m2For = (kwp: number) => {
     const types = i.surfaces.length ? i.surfaces.map((x) => x.type) : (['techo_metalico'] as SurfaceType[]);
-    return kwp * (sum(types.map((x) => t.mountingM2PerKwp[x])) / types.length);
+    return kwp * (sum(types.map((x) => m2PerKwp(t, x))) / types.length);
   };
   const maxModules = areaKnown ? sum(perSurface.map((x) => Math.floor(x.maxKwp! / moduleKw + 1e-9))) : null;
   const cap = maxModules == null ? ideal : Math.min(ideal, maxModules * moduleKw);
@@ -242,7 +242,7 @@ export function computeAlternatives(i: AlternativesInput): { surfaces: SurfaceRe
   for (const x of surfaces.perSurface) {
     const cap = x.maxKwp == null ? Infinity : Math.floor(x.maxKwp / moduleKw + 1e-9);
     const n = Math.max(0, Math.min(leftModules, cap));
-    x.modules = n; x.usedKwp = r2(n * moduleKw); x.usedAreaM2 = Math.round(n * moduleKw * t.mountingM2PerKwp[x.type]);
+    x.modules = n; x.usedKwp = r2(n * moduleKw); x.usedAreaM2 = Math.round(n * moduleKw * m2PerKwp(t, x.type));
     leftModules -= n;
   }
   const yOn = simulateYear(i, kwpOn, null);

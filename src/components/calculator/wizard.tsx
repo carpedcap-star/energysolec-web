@@ -16,7 +16,8 @@ export type TariffChoices = Record<Seg, { key: string; label: string }[]>;
 
 /** Superficies que el cliente puede combinar; los factores de ocupación (m²/kWp) los define Gerencia en el panel. */
 const SURFACES = [
-  { id: 'techo_metalico', t: 'Cubierta o techo' },
+  { id: 'techo_metalico', t: 'Techo metálico' },
+  { id: 'techo_inclinado', t: 'Techo de teja o fibrocemento' },
   { id: 'losa', t: 'Losa de hormigón' },
   { id: 'terreno', t: 'Terreno o piso' },
 ] as const;
@@ -249,7 +250,7 @@ export function CalculatorWizard({ initialSegment, initialObjective, billUpload 
         <section aria-labelledby="c-surf-h">
           <h2 id="c-surf-h" className="font-semibold">Superficie disponible <span className="font-normal text-muted">(opcional)</span></h2>
           <p className="mt-1 text-sm text-muted">Marca dónde podrían ir los paneles; puedes combinar varias. Si no sabes los m², déjalos vacíos.</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {SURFACES.map((s) => {
               const on = areas[s.id] != null;
               return (

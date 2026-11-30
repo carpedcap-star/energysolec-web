@@ -55,7 +55,7 @@ export function AlternativesComparison({ r }: { r: StudyResult }) {
           {viable && (
             <div className="border-b border-line p-5 sm:p-6">
               <h3 className="font-semibold">Sistema viable con tu superficie ({fmtNum(areaAvail, 0)} m²)</h3>
-              <p className="mt-1 text-sm text-muted">El sistema ideal necesita {fmtNum(ideal.areaM2, 0)} m². Con tu espacio cubres el {fmtPct(viable.coverage)} de tu consumo.</p>
+              <p className="mt-1 text-sm text-muted">El sistema ideal necesita {fmtNum(ideal.areaM2, 0)} m²{r.surfaces?.additionalAreaM2 ? ` (te faltan unos ${fmtNum(r.surfaces.additionalAreaM2, 0)} m²)` : ''}. Con tu espacio cubres el {fmtPct(viable.coverage)} de tu consumo de energía.</p>
               <Metrics m={viable} invLabel={investmentLabel(r)} years={yearsOf(viable.investmentUsd)} />
             </div>
           )}

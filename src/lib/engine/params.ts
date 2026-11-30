@@ -8,6 +8,15 @@ import { z } from 'zod';
 export const TechnicalParams = z.object({
   moduleWp: z.number().positive(),            // potencia del módulo de referencia
   moduleAreaM2: z.number().positive(),
+  /** Dimensiones físicas del módulo de referencia (ficha técnica): el área por panel sale de largo × ancho. */
+  moduleLengthM: z.number().min(1).max(3).default(2.384),
+  moduleWidthM: z.number().min(0.5).max(1.6).default(1.303),
+  /**
+   * Aprovechamiento de cada superficie: fracción del área indicada que ocupan los paneles (retiros perimetrales, pasillos
+   * de mantenimiento y separación entre filas). Preliminar hasta confirmar geometría, obstáculos y distribución.
+   */
+  surfaceUtilization: z.object({ techo_metalico: z.number().min(0.3).max(1), techo_inclinado: z.number().min(0.3).max(1), losa: z.number().min(0.3).max(1), terreno: z.number().min(0.3).max(1) })
+    .default({ techo_metalico: 0.85, techo_inclinado: 0.8, losa: 0.75, terreno: 0.7 }),
   roofM2PerKwp: z.number().positive(),        // incluye pasillos y retiros
   groundM2PerKwp: z.number().positive(),
   dcAcRatio: z.number().min(0.8).max(1.6),
@@ -75,6 +84,11 @@ export const FinancialParams = z.object({
 
 const Tiers = z.array(z.object({ upToKwp: z.number(), usdPerKwp: z.number() })).min(1);
 /** Sobreprecio por kWp según la estructura (0 = incluido en el precio base del sistema). */
+/** m² de superficie por kWp: área física del panel (largo × ancho) ÷ su potencia ÷ aprovechamiento de la superficie. */
+export function m2PerKwp(t: Pick<z.infer<typeof TechnicalParams>, 'moduleLengthM' | 'moduleWidthM' | 'moduleWp' | 'surfaceUtilization'>, type: 'techo_metalico' | 'techo_inclinado' | 'losa' | 'terreno') {
+  return (t.moduleLengthM * t.moduleWidthM) / (t.moduleWp / 1000) / t.surfaceUtilization[type];
+}
+
 export const MOUNTING_PRICE_KEYS = ['cubierta_metalica', 'techo_inclinado', 'losa', 'hincado', 'cimentado'] as const;
 
 const PricingObject = z.object({
@@ -117,8 +131,12 @@ export const DEFAULT_PARAMS: CalcParams = {
   version: 0,
   isPlaceholder: true,
   technical: {
-    moduleWp: 580,
-    moduleAreaM2: 2.58,
+    moduleWp: 730,
+    moduleAreaM2: 3.11,
+    // Panel AE Solar de 730 W (formato 2384 × 1303 mm de los módulos de 730 W con celdas de 210 mm): CONFIRMAR con la ficha técnica.
+    moduleLengthM: 2.384,
+    moduleWidthM: 1.303,
+    surfaceUtilization: { techo_metalico: 0.85, techo_inclinado: 0.8, losa: 0.75, terreno: 0.7 },
     roofM2PerKwp: 6.0,
     groundM2PerKwp: 12.0,
     dcAcRatio: 1.2,

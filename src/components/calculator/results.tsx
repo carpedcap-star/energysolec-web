@@ -12,6 +12,31 @@ import { AlternativesComparison, investmentLabel } from './alternatives';
 export function StudyResults({ r, code, token }: { r: StudyResult; code: string; token: string }) {
   const z = r.sizing, f = r.scenarios.base;
   const [visit, setVisit] = useState<'idle' | 'sending' | 'ok' | 'error'>('idle');
+  // Descarga del informe: se pide con fetch para mostrar el motivo exacto si falla (el gestor de descargas del navegador
+  // solo muestra «Sitio no disponible») y se guarda como archivo; sin JavaScript, el enlace descarga directamente.
+  const pdfUrl = `/api/study/${code}/pdf?t=${token}&descargar=1`;
+  const [pdf, setPdf] = useState<'idle' | 'loading' | string>('idle');
+  async function downloadPdf(e: React.MouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    if (pdf === 'loading') return;
+    track('report_download', { code });
+    setPdf('loading');
+    try {
+      const res = await fetch(pdfUrl, { credentials: 'same-origin', cache: 'no-store' });
+      const type = res.headers.get('content-type') ?? '';
+      if (!res.ok || !type.includes('application/pdf')) {
+        const text = (await res.text().catch(() => '')).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+        throw new Error(`HTTP ${res.status}${text ? ` · ${text}` : ''}`);
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url; a.download = `Estudio-${code}.pdf`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setPdf('idle');
+    } catch (err) {
+      setPdf(`No pudimos descargar tu informe (${(err as Error).message || 'sin conexión con el servidor'}). Inténtalo de nuevo o escríbenos por WhatsApp.`);
+    }
+  }
   async function requestVisit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setVisit('sending');
     const preferred = new FormData(e.currentTarget).get('preferred') as string;
@@ -32,11 +57,12 @@ export function StudyResults({ r, code, token }: { r: StudyResult; code: string;
           <h2 className="font-display mt-2 text-3xl font-extrabold [overflow-wrap:anywhere] sm:text-4xl">{r.idealSystem ? `Tu sistema solar ideal: ${fmtKwp(r.idealSystem.kwp)}` : `Tu sistema recomendado: ${fmtKwp(z.kwp)}`}</h2>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href={`/api/study/${code}/pdf?t=${token}&descargar=1`} download={`Estudio-${code}.pdf`} className="btn-dark" onClick={() => track('report_download', { code })}>Descargar informe PDF</a>
+          <a href={pdfUrl} download={`Estudio-${code}.pdf`} className="btn-dark" aria-disabled={pdf === 'loading'} onClick={downloadPdf}>{pdf === 'loading' ? 'Preparando tu informe…' : 'Descargar informe PDF'}</a>
           <a href={wa} target="_blank" rel="noopener" className="btn bg-[#25D366] text-white" onClick={() => track('whatsapp_click', { from: 'study' })}><IconWhatsapp className="h-5 w-5" /> Continuar por WhatsApp</a>
         </div>
       </div>
 
+      {pdf !== 'idle' && pdf !== 'loading' && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{pdf}</p>}
       {critical.length > 0 && (
         <div className="space-y-2" role="note">{critical.map((w) => <p key={w} className="rounded-xl border-l-4 border-brand bg-amber-50 px-4 py-3 text-sm text-amber-950">{w}</p>)}</div>
       )}

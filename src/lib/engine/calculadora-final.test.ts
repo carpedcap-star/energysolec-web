@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PARAMS, CalcParams } from './params';
-import { DAYS_IN_MONTH } from './solar';
+import { DEFAULT_PARAMS, CalcParams, m2PerKwp } from './params';
+import { DAYS_IN_MONTH, roundInverter } from './solar';
 import { runStudy, StudyInput } from './study';
 import { effectiveCostTariff, selectTariff } from '../services/tariff-select';
 import { mapTimeOfUse, segmentFrom, specialCategory, tariffKeyFromBill, voltageFrom } from '../services/bill';
 
+/** Paneles enteros que caben en `area` m² según las dimensiones del panel y el aprovechamiento de la superficie. */
+const mods = (area: number, type: 'techo_metalico' | 'techo_inclinado' | 'losa' | 'terreno', p = DEFAULT_PARAMS) => Math.floor(area / m2PerKwp(p.technical, type) / (p.technical.moduleWp / 1000) + 1e-9);
 const flat = (annual: number) => ({ source: 'test', notes: [], monthlyYieldPreLoss: DAYS_IN_MONTH.map((d) => (annual * d) / 365) });
 /** Parámetros comerciales activos de Gerencia (no los del código). */
 const GERENCIA: CalcParams = CalcParams.parse({
@@ -54,15 +56,15 @@ describe('caso real: tarifa especial de bombeo con tres franjas', () => {
     expect(r.criticalWarnings!.join(' ')).toMatch(/no desglosa el cargo de energía/);
     const on = r.alternatives!.find((a) => a.key === 'onGrid')!;
     const s = on.summary!;
-    // 1.330 m² de cubierta metálica a 6 m²/kWp = 221,7 kWp → 303 paneles de 730 Wp; el consumo diurno pide más.
-    expect(on.modules).toBeLessThanOrEqual(Math.floor(1330 / 6 / 0.73));
+    // 1.330 m² de cubierta metálica: área × 85 % ÷ 3,106 m² por panel.
+    expect(on.modules).toBeLessThanOrEqual(mods(1330, 'techo_metalico'));
     expect(on.areaM2).toBeLessThanOrEqual(1330);
     // Precio por kWp del tramo de la potencia TOTAL (≤500 kWp: $625) + IVA 15 %, sin ingeniería ni recargos.
     expect(s.investmentUsd).toBeCloseTo(on.kwp * 625 * 1.15, 0);
     expect(s.currentMonthlyUsd).toBe(3776.05);
     expect(s.residualMonthlyUsd).toBeGreaterThan(3776.05 - 3482.07); // las tasas de terceros siguen
     expect(s.paybackYears).toBeCloseTo(s.investmentUsd / (s.savingMonthlyUsd * 12), 1);
-    expect(on.inverterKw).toBeLessThanOrEqual(Math.ceil(on.kwp / GERENCIA.technical.dcAcRatio / 10) * 10);
+    expect(on.inverterKw).toBe(roundInverter(on.kwp / GERENCIA.technical.dcAcRatio));   // relación CC/CA, tamaño comercial
   });
 });
 
@@ -73,18 +75,18 @@ describe('superficies combinadas', () => {
   it('solo techo: limitado por su área y con todos los paneles en el techo', () => {
     const r = study([{ type: 'techo_metalico', areaM2: 300 }]);
     const ps = r.surfaces!.perSurface;
-    expect(ps[0].modules).toBe(Math.floor(300 / 6 / modKw));
+    expect(ps[0].modules).toBe(mods(300, 'techo_metalico'));
     expect(r.sizing.modules).toBe(ps[0].modules);
   });
   it('solo terreno: usa el factor de ocupación del terreno', () => {
     const ps = study([{ type: 'terreno', areaM2: 600 }]).surfaces!.perSurface;
-    expect(ps[0].modules).toBe(Math.floor(600 / 12 / modKw));
+    expect(ps[0].modules).toBe(mods(600, 'terreno'));
   });
   it('techo y terreno: primero el techo aunque el cliente marque el terreno antes', () => {
     const r = study([{ type: 'terreno', areaM2: 2000 }, { type: 'techo_metalico', areaM2: 300 }]);
     const ps = r.surfaces!.perSurface;
     expect(ps.map((x) => x.type)).toEqual(['techo_metalico', 'terreno']);
-    expect(ps[0].modules).toBe(Math.floor(300 / 6 / modKw));       // techo lleno
+    expect(ps[0].modules).toBe(mods(300, 'techo_metalico'));       // techo lleno
     expect(ps[0].modules! + ps[1].modules!).toBe(r.sizing.modules);   // el resto en el terreno
     // El precio es el del tramo de la potencia TOTAL, no por superficie.
     const on = r.alternatives!.find((a) => a.key === 'onGrid')!;
@@ -131,7 +133,7 @@ describe('retorno: clasificación comercial y búsqueda de una potencia mejor', 
     const t = effectiveCostTariff({ category: CAT, kwh: 42676.8, serviceUsd: 3482.07, energyUsd: 2804, distributor: 'CNEL EP', province: 'Guayas', p: GERENCIA });
     const r = runStudy(realInput({ energyChargesUsd: 2804, surfaces: [{ type: 'techo_metalico', areaM2: 250 }, { type: 'terreno', areaM2: 930 }] }), flat(1242), t, GERENCIA);
     const on = r.alternatives!.find((a) => a.key === 'onGrid')!;
-    expect(on.modules).toBe(57 + 106);                    // 250 m² de techo y 930 m² de terreno
+    expect(on.modules).toBe(mods(250, 'techo_metalico') + mods(930, 'terreno'));   // 250 m² de techo y 930 m² de terreno
     expect(r.paybackRating).toBe(paybackOf(on.summary!.paybackYears));
     const o = r.paybackOptimization!;
     expect(o.paybackYears).toBeLessThanOrEqual(on.summary!.paybackYears! + 1e-9);
@@ -158,7 +160,7 @@ describe('caso residencial ESE-2026-000010: $189 al mes y 50 m² de techo', () =
   it('sin compensación: mismo sistema al 100 % y se evalúa además el balance neto 005/24', () => {
     const r = run(P0, 1300);
     const on = r.alternatives!.find((a) => a.key === 'onGrid')!;
-    expect(on.modules).toBe(Math.floor(50 / 6 / 0.73));               // el techo limita: 11 paneles
+    expect(on.modules).toBe(mods(50, 'techo_metalico'));               // el techo limita: 11 paneles
     const nb = r.netBalanceOption!;
     expect(nb.modules).toBe(on.modules);
     expect(nb.savingMonthlyUsd).toBeGreaterThan(on.summary!.savingMonthlyUsd);
@@ -170,7 +172,7 @@ describe('caso residencial ESE-2026-000010: $189 al mes y 50 m² de techo', () =
     const p = CalcParams.parse({ ...P0, financial: { ...P0.financial, exportCompensation: 'net_balance' } });
     const r = run(p, 1300);
     expect(r.netBalanceOption).toBeNull();
-    expect(r.alternatives!.find((a) => a.key === 'onGrid')!.modules).toBe(11);
+    expect(r.alternatives!.find((a) => a.key === 'onGrid')!.modules).toBe(mods(50, 'techo_metalico'));
   });
   it('rótulo de la inversión según el IVA configurado', async () => {
     const { investmentLabel } = await import('../../components/calculator/alternatives');
@@ -191,7 +193,7 @@ describe('dimensionamiento al 100 % del consumo y equivalente en años de factur
     expect(id.limitedByArea).toBe(true);
     expect(id.areaM2).toBeGreaterThan(50);                               // superficie total necesaria, no se oculta
     const on = r.alternatives!.find((a) => a.key === 'onGrid')!;
-    expect(on.modules).toBe(11);                                         // viable con 50 m²
+    expect(on.modules).toBe(mods(50, 'techo_metalico'));                 // viable con 50 m²
     expect(on.coverage).toBeLessThan(id.coverage);
     expect(id.investmentUsd).toBeCloseTo(id.kwp * 850, 0);               // ≤ 20 kWp: $850/kWp, IVA 0 %
     expect(r.billYearsEquivalent!.ideal).toBeCloseTo(id.investmentUsd / (189 * 12), 2);
@@ -214,5 +216,26 @@ describe('dimensionamiento al 100 % del consumo y equivalente en años de factur
     expect(on.modules).toBe(ps.reduce((a, x) => a + x.modules!, 0));
     for (const x of ps) expect(x.usedAreaM2!).toBeLessThanOrEqual(x.areaM2!);
     expect(r.billYearsEquivalent!.ideal).toBeCloseTo(id.investmentUsd / (3776.05 * 12), 2);
+  });
+});
+
+describe('auditoría de precios por tramo', () => {
+  it('8,03 kWp: con la tabla «hasta 5 kWp $950 · hasta 20 kWp $850» corresponde $850; con «hasta 10 kWp $950», $7.628,50 y 3,36 años de factura', async () => {
+    const { capex } = await import('./finance');
+    const p0 = CalcParams.parse({ ...GERENCIA, pricing: { ...GERENCIA.pricing, vatOnCapex: 0, minimumProjectUsd: 0 } });
+    expect(capex(p0, 8.03, 0, 1, { system: 'onGrid' }).total).toBeCloseTo(8.03 * 850, 6);          // $6.825,50
+    const tiers = [{ upToKwp: 10, usdPerKwp: 950 }, ...p0.pricing.pvTiers.slice(1)];
+    const p1 = CalcParams.parse({ ...p0, pricing: { ...p0.pricing, pvTiers: tiers } });
+    const inv = capex(p1, 8.03, 0, 1, { system: 'onGrid' }).total;
+    expect(inv).toBeCloseTo(7628.5, 6);                                                             // 8,03 × $950, IVA 0 %
+    expect(Math.round((inv / (189 * 12)) * 100) / 100).toBe(3.36);
+    // Sin recargos: ingeniería 0 %, estructura 0 y mínimo 0 → inversión = kWp × precio del tramo.
+    expect(capex(p1, 8.03, 0, 1, { system: 'onGrid', mountingKwp: { cubierta_metalica: 8.03 } }).total).toBeCloseTo(7628.5, 6);
+  });
+  it('panel de 730 W: 2,384 × 1,303 m; 50 m² de techo metálico al 85 % → 13 paneles', () => {
+    expect(mods(50, 'techo_metalico')).toBe(13);
+    expect(mods(50, 'techo_inclinado')).toBe(12);
+    expect(mods(50, 'losa')).toBe(12);
+    expect(mods(50, 'terreno')).toBe(11);
   });
 });

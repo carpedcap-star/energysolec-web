@@ -27,11 +27,13 @@ export async function GET(req: Request, ctx: { params: Promise<{ code: string }>
     const study = await store.getStudyByCode(code);
     if (!study?.unlocked || !study.lead_id) return page(404, 'Informe no disponible', 'Este estudio todavía no está disponible. Registra tus datos para verlo.');
     const lead = await store.getLead(study.lead_id);
+    const t0 = Date.now();
     const pdf = await renderStudyPdf(study, { name: lead?.full_name ?? '', email: lead?.email ?? '', company: lead?.company ?? null, phone: lead?.phone ?? null });
+    console.log(`[informe] ${code}: ${pdf.length} bytes en ${Date.now() - t0} ms`);
     const disposition = url.searchParams.get('descargar') === '1' ? 'attachment' : 'inline';
     return new Response(new Uint8Array(pdf), {
       headers: {
-        'Content-Type': 'application/pdf', 'Content-Length': String(pdf.length),
+        'Content-Type': 'application/pdf',
         'Content-Disposition': `${disposition}; filename="Estudio-${code}.pdf"`, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex',
       },
     });
