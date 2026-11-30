@@ -1,6 +1,6 @@
 import type { StudyResult } from '@/lib/engine/study';
-import { PAYBACK_RATING_LABEL, paybackRating, type Alternative, type AlternativeSummary } from '@/lib/engine/alternatives';
-import { fmtKwp, fmtNum, fmtUsd, fmtYears } from '@/lib/format';
+import type { Alternative, AlternativeSummary } from '@/lib/engine/alternatives';
+import { fmtKwp, fmtNum, fmtPct, fmtUsd } from '@/lib/format';
 
 /** Resumen comercial de una alternativa; los estudios anteriores (sin `summary`) se resumen con la factura del motor. */
 export function summaryOf(a: Alternative): AlternativeSummary {
@@ -21,40 +21,55 @@ const SOURCE: Record<string, string> = {
   planillas_12: 'promedio de tus últimas 12 planillas', planilla: 'tu planilla (referencia preliminar)', declarada: 'el valor que indicaste', estimada: 'estimado con la tarifa oficial',
 };
 
-/** Lo que el cliente necesita ver: hoy, con solar, ahorro, inversión y retorno; luego las tres alternativas. */
+type Shown = { kwp: number; modules: number; areaM2: number; investmentUsd: number; coverage: number; residualMonthlyUsd: number; savingMonthlyUsd: number; savingYearUsd: number; offGrid?: boolean };
+const years = (y: number | null) => (y == null ? '—' : `${fmtNum(y, y < 10 ? 2 : 1)} años`);
+
+/**
+ * Resultado principal: lo que paga hoy, el sistema ideal (100 % del consumo) y, si el espacio no alcanza, el sistema
+ * viable. «Equivalente a años de tu factura» = inversión ÷ (factura total promedio × 12); no es el retorno financiero.
+ */
 export function AlternativesComparison({ r }: { r: StudyResult }) {
   const alts = r.alternatives ?? [];
   if (!alts.length) return null;
+  const on = alts.find((a) => a.key === 'onGrid');
   const rec = alts.find((a) => a.key === r.recommended && a.applicable) ?? alts.find((a) => a.applicable);
-  const s = rec ? summaryOf(rec) : null;
+  const cur = r.billing?.currentMonthlyUsd ?? (rec ? summaryOf(rec).currentMonthlyUsd : 0);
+  const yearsOf = (inv: number) => (cur > 0 ? inv / (cur * 12) : null);
+  const fromAlt = (a: Alternative): Shown => { const x = summaryOf(a); return { kwp: a.kwp, modules: a.modules, areaM2: a.areaM2, investmentUsd: x.investmentUsd, coverage: a.coverage, residualMonthlyUsd: x.residualMonthlyUsd, savingMonthlyUsd: x.savingMonthlyUsd, savingYearUsd: x.savingYearUsd, offGrid: a.key === 'offGrid' }; };
+  const ideal: Shown | null = r.idealSystem ?? (rec ? fromAlt(rec) : null);
+  const limited = !!r.idealSystem?.limitedByArea && on?.applicable;
+  const viable = limited && on ? fromAlt(on) : null;
+  const headline = ideal ? yearsOf(ideal.investmentUsd) : null;
+  const preliminary = r.billing?.source !== 'planillas_12';
+  const areaAvail = r.surfaces?.perSurface.reduce((a, x) => a + (x.areaM2 ?? 0), 0) ?? 0;
   return (
     <section className="space-y-5" aria-labelledby="alt-h">
-      {rec && s && (
+      {ideal && (
         <div className="card overflow-hidden">
           <div className="bg-brand-dark p-5 text-white sm:p-6">
-            <p className="text-sm text-white/70">Tu sistema recomendado: {rec.name}</p>
-            <div className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Big l="Potencia recomendada" v={fmtKwp(rec.kwp)} />
-              <Big l="Paneles" v={String(rec.modules)} />
-              <Big l={investmentLabel(r)} v={fmtUsd(s.investmentUsd)} />
-              <Big l="Retorno simple" v={fmtYears(s.paybackYears)} accent sub={PAYBACK_RATING_LABEL[paybackRating(s.paybackYears)]} />
-              <Big l="Ahorro mensual" v={fmtUsd(s.savingMonthlyUsd)} accent />
-              <Big l="Ahorro anual" v={fmtUsd(s.savingYearUsd)} accent />
-              <Big l="Factura estimada después" v={rec.key === 'offGrid' ? 'Sin planilla' : `${fmtUsd(s.residualMonthlyUsd)}/mes`} />
-              <Big l="Hoy pagas" v={`${fmtUsd(s.currentMonthlyUsd)}/mes`} />
-            </div>
+            <p className="text-sm text-white/70">Hoy pagas <b className="text-white">{fmtUsd(cur)} al mes</b> ({SOURCE[r.billing?.source ?? 'estimada']})</p>
+            <h3 className="font-display mt-3 text-xl font-extrabold sm:text-2xl">{r.idealSystem ? 'Sistema ideal: genera el 100 % de tu consumo anual' : 'Tu sistema recomendado'}</h3>
+            {r.idealSystem && ideal.coverage < 0.95 && <p className="mt-1 text-sm text-white/70">Sin balance neto aprovechas directamente el {fmtPct(ideal.coverage)}; el resto se exporta a la red sin compensación.</p>}
+            <Metrics m={ideal} invLabel={investmentLabel(r)} years={headline} dark />
           </div>
-          {r.netBalanceOption && rec.key === 'onGrid' && r.netBalanceOption.savingMonthlyUsd > s.savingMonthlyUsd + 0.5 && (
-            <p className="border-b border-line bg-sky-50 px-5 py-3 text-sm text-ink sm:px-6">
-              <b>Con balance neto (Regulación ARCONEL-005/24):</b> si registras tu sistema con la distribuidora, tus excedentes se acreditan en kWh. Con {fmtKwp(r.netBalanceOption.kwp)} ({r.netBalanceOption.modules} paneles) ahorrarías {fmtUsd(r.netBalanceOption.savingMonthlyUsd)} al mes, pagarías unos {fmtUsd(r.netBalanceOption.residualMonthlyUsd)} y recuperarías la inversión de {fmtUsd(r.netBalanceOption.investmentUsd)} en {fmtYears(r.netBalanceOption.paybackYears)} ({PAYBACK_RATING_LABEL[paybackRating(r.netBalanceOption.paybackYears)].toLowerCase()}). El trámite lo gestiona tu asesor.
-            </p>
+          {viable && (
+            <div className="border-b border-line p-5 sm:p-6">
+              <h3 className="font-semibold">Sistema viable con tu superficie ({fmtNum(areaAvail, 0)} m²)</h3>
+              <p className="mt-1 text-sm text-muted">El sistema ideal necesita {fmtNum(ideal.areaM2, 0)} m². Con tu espacio cubres el {fmtPct(viable.coverage)} de tu consumo.</p>
+              <Metrics m={viable} invLabel={investmentLabel(r)} years={yearsOf(viable.investmentUsd)} />
+            </div>
           )}
-          {r.paybackOptimization?.improves && (
+          {headline != null && (
             <p className="border-b border-line bg-amber-50 px-5 py-3 text-sm text-amber-950 sm:px-6">
-              Con {fmtKwp(r.paybackOptimization.kwp)} ({r.paybackOptimization.modules} paneles) el retorno bajaría a {fmtYears(r.paybackOptimization.paybackYears)}: inversión {fmtUsd(r.paybackOptimization.investmentUsd)} y ahorro de {fmtUsd(r.paybackOptimization.savingMonthlyUsd)} al mes. Tu asesor puede ajustar la propuesta.
+              En aproximadamente <b>{fmtNum(headline, 0)} {Math.round(headline) === 1 ? 'año' : 'años'}</b>, pagarías a la distribuidora un importe equivalente al valor de tu sistema fotovoltaico{viable ? ' ideal' : ''}.{preliminary ? ' Estimación preliminar con una sola factura.' : ''} No es el retorno de la inversión: el ahorro real, el retorno simple, el VAN y la TIR están en tu informe PDF.
             </p>
           )}
-          <p className="px-5 py-3 text-xs text-muted sm:px-6">Lo que pagas hoy: {SOURCE[r.billing?.source ?? 'estimada']}. Retorno simple = inversión ÷ ahorro anual, sin descontar mantenimiento; el ahorro no incluye los cargos que seguirás pagando.</p>
+          {r.netBalanceOption && r.netBalanceOption.savingMonthlyUsd > (viable ?? ideal).savingMonthlyUsd + 0.5 && (
+            <p className="border-b border-line bg-sky-50 px-5 py-3 text-sm text-ink sm:px-6">
+              <b>Con balance neto (Regulación ARCONEL-005/24):</b> si registras tu sistema con la distribuidora, tus excedentes se acreditan en kWh y ahorrarías {fmtUsd(r.netBalanceOption.savingMonthlyUsd)} al mes; pagarías unos {fmtUsd(r.netBalanceOption.residualMonthlyUsd)}. El trámite lo gestiona tu asesor.
+            </p>
+          )}
+          <p className="px-5 py-3 text-xs text-muted sm:px-6">La factura después conserva los cargos que la energía solar no elimina: comercialización, demanda y tasas de terceros.</p>
         </div>
       )}
       <h3 id="alt-h" className="font-display text-2xl font-extrabold">Compara tus alternativas</h3>
@@ -71,27 +86,44 @@ export function AlternativesComparison({ r }: { r: StudyResult }) {
               {a.applicable && a.battery && <p className="mt-1 text-xs text-muted">Con baterías de {fmtNum(a.battery.nominalKwh, 0)} kWh</p>}
               {!a.applicable ? <p className="mt-3 text-sm text-muted">{a.reason ?? 'No aplica para tu caso.'}</p> : (
                 <dl className="mt-4 grid gap-2 text-sm">
-                  <Row k="Potencia" v={fmtKwp(a.kwp)} />
-                  <Row k="Paneles" v={String(a.modules)} />
+                  <Row k="Potencia" v={`${fmtKwp(a.kwp)} · ${a.modules} paneles`} />
                   <Row k={investmentLabel(r)} v={fmtUsd(x.investmentUsd)} strong />
+                  <Row k="Cobertura de tu consumo" v={fmtPct(a.coverage)} />
+                  <Row k="Factura después" v={a.key === 'offGrid' ? 'Sin planilla eléctrica' : `${fmtUsd(x.residualMonthlyUsd)}/mes`} />
                   <Row k="Ahorro mensual" v={fmtUsd(x.savingMonthlyUsd)} strong />
                   <Row k="Ahorro anual" v={fmtUsd(x.savingYearUsd)} />
-                  <Row k="Factura después" v={a.key === 'offGrid' ? 'Sin planilla eléctrica' : `${fmtUsd(x.residualMonthlyUsd)}/mes`} />
-                  <Row k="Retorno simple" v={`${fmtYears(x.paybackYears)} · ${PAYBACK_RATING_LABEL[paybackRating(x.paybackYears)]}`} strong />
+                  <Row k="Equivale a" v={`${years(yearsOf(x.investmentUsd))} de tu factura`} />
                 </dl>
               )}
             </article>
           );
         })}
       </div>
-      <p className="text-xs text-muted">Superficie utilizada, distribución de paneles, baterías, VAN, TIR, flujo de caja y supuestos técnicos están en el informe PDF.</p>
+      <p className="text-xs text-muted">Retorno simple, VAN, TIR, mantenimiento, flujo de caja, distribución de paneles por superficie y supuestos técnicos están en el informe PDF.</p>
     </section>
   );
 }
 
-const Big = ({ l, v, accent, sub }: { l: string; v: string; accent?: boolean; sub?: string }) => (
-  <div className="min-w-0"><p className="text-xs text-white/60">{l}</p><p className={`font-display mt-1 text-xl font-extrabold tabular-nums [overflow-wrap:anywhere] sm:text-2xl ${accent ? 'text-brand' : ''}`}>{v}</p>{sub && <p className="mt-0.5 text-xs text-white/70">{sub}</p>}</div>
-);
+function Metrics({ m, invLabel, years: y, dark }: { m: Shown; invLabel: string; years: number | null; dark?: boolean }) {
+  const items: [string, string, boolean?][] = [
+    ['Potencia', fmtKwp(m.kwp)], ['Paneles de 730 W', String(m.modules)], ['Superficie requerida', `${fmtNum(m.areaM2, 0)} m²`],
+    [invLabel, fmtUsd(m.investmentUsd)], ['Cobertura energética', fmtPct(Math.min(1, m.coverage))],
+    ['Factura después', m.offGrid ? 'Sin planilla' : `${fmtUsd(m.residualMonthlyUsd)}/mes`, true],
+    ['Ahorro mensual', fmtUsd(m.savingMonthlyUsd), true], ['Ahorro anual', fmtUsd(m.savingYearUsd), true],
+    ['Equivale a', `${years(y)} de tu factura`, true],
+  ];
+  return (
+    <dl className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+      {items.map(([k, v, accent]) => (
+        <div key={k} className="min-w-0">
+          <dt className={`text-xs ${dark ? 'text-white/60' : 'text-muted'}`}>{k}</dt>
+          <dd className={`font-display mt-1 text-lg font-extrabold tabular-nums [overflow-wrap:anywhere] sm:text-xl ${accent ? (dark ? 'text-brand' : 'text-brand-accent') : ''}`}>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 const Row = ({ k, v, strong }: { k: string; v: string; strong?: boolean }) => (
   <div className="flex min-w-0 justify-between gap-3 border-b border-line/70 pb-1"><dt className="text-muted">{k}</dt><dd className={`min-w-0 text-right tabular-nums [overflow-wrap:anywhere] ${strong ? 'font-semibold' : 'font-medium'}`}>{v}</dd></div>
 );

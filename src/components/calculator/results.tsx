@@ -29,10 +29,10 @@ export function StudyResults({ r, code, token }: { r: StudyResult; code: string;
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="eyebrow">Estudio {code}</p>
-          <h2 className="font-display mt-2 text-3xl font-extrabold [overflow-wrap:anywhere] sm:text-4xl">Tu sistema recomendado: {fmtKwp(z.kwp)}</h2>
+          <h2 className="font-display mt-2 text-3xl font-extrabold [overflow-wrap:anywhere] sm:text-4xl">{r.idealSystem ? `Tu sistema solar ideal: ${fmtKwp(r.idealSystem.kwp)}` : `Tu sistema recomendado: ${fmtKwp(z.kwp)}`}</h2>
         </div>
         <div className="flex flex-wrap gap-2">
-          <a href={`/api/study/${code}/pdf?t=${token}`} target="_blank" rel="noopener" className="btn-dark" onClick={() => track('report_download', { code })}>Descargar informe PDF</a>
+          <a href={`/api/study/${code}/pdf?t=${token}&descargar=1`} download={`Estudio-${code}.pdf`} className="btn-dark" onClick={() => track('report_download', { code })}>Descargar informe PDF</a>
           <a href={wa} target="_blank" rel="noopener" className="btn bg-[#25D366] text-white" onClick={() => track('whatsapp_click', { from: 'study' })}><IconWhatsapp className="h-5 w-5" /> Continuar por WhatsApp</a>
         </div>
       </div>

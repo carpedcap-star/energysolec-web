@@ -83,7 +83,8 @@ export function onGridAt(i: AlternativesInput, kwp: number) {
   const ordered = [...i.surfaces].sort((a, b) => (i.p.technical.groundLast && a.type === 'terreno' ? 1 : 0) - (i.p.technical.groundLast && b.type === 'terreno' ? 1 : 0));
   const per = ordered.map((x) => ({ type: x.type, areaM2: x.areaM2, maxKwp: x.areaM2 != null && x.areaM2 > 0 ? x.areaM2 / i.p.technical.mountingM2PerKwp[x.type] : null, usedKwp: 0 }));
   const f = evaluateInvestment({ p: i.p, scenario: 'base', system: 'onGrid', kwp, batteryKwh: 0, mountingKwp: mountingSplit(i, kwp, per), year1: { saving: before - after, before, after, generationKwh: sum(y.flows.map((x) => x.pvKwh)) } });
-  return { before, after, saving: before - after, investment: f.capex.total };
+  const coverage = (sum(y.flows.map((x) => x.selfKwh + x.batteryToLoadKwh)) + sum(y.creditsUsed)) / sum(i.monthlyKwh);
+  return { before, after, saving: before - after, investment: f.capex.total, coverage, generation: sum(y.flows.map((x) => x.pvKwh)) };
 }
 
 export type SurfaceResult = {
@@ -136,7 +137,8 @@ function simulateYear(i: AlternativesInput, kwp: number, battery: Battery | null
   // La generación propia NO reduce la demanda facturable (regla de negocio), salvo que se demuestre con datos horarios.
   if (i.p.financial.exportCompensation === 'net_balance') {
     const nm = simulateNetMetering(s, flows.map((_, m) => ({ ...usageB[m], kwhByPeriod: {}, importedByPeriod: imports[m], injectedByPeriod: exports[m] })), i.tariff.options);
-    return { flows, before, after: nm.map((x) => x.bill), creditsUsed: nm.map((x) => x.creditUsedKwh) };
+    // Energía de la red compensada con excedentes (del mismo mes y créditos de meses anteriores): importado − facturable.
+    return { flows, before, after: nm.map((x) => x.bill), creditsUsed: nm.map((x, m) => Math.max(0, flows[m].importKwh - x.billableKwh)) };
   }
   const after = flows.map((_, m) => computeBill(s, { ...usageB[m], kwhByPeriod: imports[m] }, i.tariff.options));
   return { flows, before, after, creditsUsed: flows.map(() => 0) };
@@ -174,8 +176,9 @@ export function computeAlternatives(i: AlternativesInput): { surfaces: SurfaceRe
   // ---- Superficie: potencia ideal, máxima instalable y cobertura alcanzable
   // A. Potencia ideal según consumo: con compensación (005/24), la que cubre el consumo anual (art. 9: no generar
   // más de lo que se consume); sin compensación, la que cubre el consumo de las horas de sol (06:00–18:00).
-  const dayShare = 1 - nightShare(loadShape(i.peakHours ?? DEFAULT_PEAK[i.segment]));
-  let ideal = compensation ? (annual * Math.min(1, t.coverageTarget)) / annualYield : (annual * dayShare) / annualYield;
+  // A. Sistema ideal: el que genera el 100 % del consumo energético anual (con balance neto 005/24 compensa toda la
+  // energía; art. 9: no producir más de lo que se consume). Sin compensación configurada, lo exportado vale $0.
+  let ideal = annual / annualYield;
   ideal = roundModules(ideal) * moduleKw;
   // Orden de uso: con `groundLast`, cubiertas y losas antes que el terreno; dentro de cada grupo, primero las de área conocida.
   const rank = (x: SurfaceInput) => (t.groundLast && x.type === 'terreno' ? 2 : 0) + (x.areaM2 == null ? 1 : 0);

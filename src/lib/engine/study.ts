@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { CalcParams } from './params';
-import { systemLossFactor, type SolarResource, type SizingResult, round } from './solar';
+import { roundInverter, systemLossFactor, type SolarResource, type SizingResult, round } from './solar';
 import type { FinanceResult } from './finance';
 import type { Tariff } from './tariff';
 import { computeAlternatives, onGridAt, paybackRating, type Alternative, type AlternativeKey, type AlternativesInput, type PaybackRating, type SurfaceResult } from './alternatives';
@@ -109,6 +109,16 @@ export type StudyResult = {
    * Con «sin compensación» configurado, la misma evaluación On Grid con el balance neto de la Regulación ARCONEL-005/24
    * (excedentes como créditos de kWh): muestra al cliente lo que obtendría si registra su sistema con la distribuidora.
    */
+  /**
+   * Sistema ideal On Grid: 100 % del consumo energético anual, con la superficie que necesita. Se muestra siempre; si el
+   * espacio no alcanza, la alternativa On Grid es el sistema viable con esa superficie.
+   */
+  idealSystem?: {
+    kwp: number; modules: number; inverterKw: number; areaM2: number; investmentUsd: number; coverage: number;
+    savingMonthlyUsd: number; savingYearUsd: number; residualMonthlyUsd: number; paybackYears: number | null; limitedByArea: boolean;
+  };
+  /** Inversión ÷ (factura mensual total promedio × 12): años de factura que equivalen al valor del sistema. No es el retorno. */
+  billYearsEquivalent?: { ideal: number | null; viable: number | null; preliminary: boolean };
   netBalanceOption?: { kwp: number; modules: number; investmentUsd: number; savingMonthlyUsd: number; residualMonthlyUsd: number; paybackYears: number | null; exportedShareNoComp: number } | null;
   warnings: string[];
   disclaimer: string;
@@ -225,6 +235,24 @@ export function runStudy(input: StudyInput, resource: SolarResource & { candidat
   if (billing.source === 'planilla') warnings.push('El ahorro y el retorno toman como referencia el valor de una sola planilla: es una estimación preliminar. Con 12 meses facturados el resultado es más preciso.');
   if (billing.source === 'estimada') warnings.push('No tenemos el valor de tu factura: lo que pagas hoy se estimó con la tarifa oficial y tu consumo.');
   const rec = alt.alternatives.find((a) => a.key === alt.recommended);
+  // Sistema ideal (100 % del consumo) y años de factura equivalentes.
+  const idealKwp = alt.surfaces.idealKwp;
+  const gi = onGridAt(altInput, idealKwp);
+  const curM = billing.currentMonthlyUsd;
+  const resI = Math.max(gi.after / 12, curM - gi.saving / 12), savI = curM - resI;
+  const idealInv = r2(gi.investment);
+  const idealSystem: StudyResult['idealSystem'] = {
+    kwp: r2(idealKwp), modules: Math.round(idealKwp / (p.technical.moduleWp / 1000)), inverterKw: roundInverter(idealKwp / p.technical.dcAcRatio),
+    areaM2: alt.surfaces.requiredAreaM2, investmentUsd: idealInv, coverage: round(gi.coverage, 3),
+    savingMonthlyUsd: r2(savI), savingYearUsd: r2(savI * 12), residualMonthlyUsd: r2(resI),
+    paybackYears: savI > 0 ? round(idealInv / (savI * 12), 1) : null, limitedByArea: alt.surfaces.additionalKwp > 0,
+  };
+  const yearsOf = (inv: number) => (curM > 0 ? round(inv / (curM * 12), 2) : null);
+  const billYearsEquivalent = {
+    ideal: yearsOf(idealInv), viable: on.applicable && on.summary ? yearsOf(on.summary.investmentUsd) : null,
+    preliminary: billing.source !== 'planillas_12',
+  };
+
   // Excedentes: con «sin compensación» la energía exportada vale $0. Se evalúa también el balance neto de la Regulación
   // ARCONEL-005/24, que es la regla vigente para quien registra su generación con la distribuidora.
   let netBalanceOption: StudyResult['netBalanceOption'] = null;
@@ -288,7 +316,7 @@ export function runStudy(input: StudyInput, resource: SolarResource & { candidat
     billLines: s.scheme === 'UNICO' ? billLines : undefined,
     surfaces: alt.surfaces, alternatives: alt.alternatives, recommended: alt.recommended, engine: 2,
     paramsVersion: p.version, paramsPlaceholder: p.isPlaceholder, vatRate: p.pricing.vatOnCapex, billing, criticalWarnings: critical, warnings,
-    paybackRating: rec?.summary ? paybackRating(rec.summary.paybackYears) : undefined, paybackOptimization, netBalanceOption,
+    paybackRating: rec?.summary ? paybackRating(rec.summary.paybackYears) : undefined, paybackOptimization, netBalanceOption, idealSystem, billYearsEquivalent,
     disclaimer: 'Este estudio constituye una prefactibilidad técnica y económica referencial. No es una oferta ni una cotización formal: está sujeto a inspección en sitio, ingeniería definitiva, verificación regulatoria y cotización de Energy Solutions Ecuador S.A.S.',
   };
 }

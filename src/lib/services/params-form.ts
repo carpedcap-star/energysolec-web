@@ -66,7 +66,6 @@ export const PARAM_SECTIONS: ParamSection[] = [
       num('technical.roofM2PerKwp', 'Área en cubierta por kWp (cálculo general)', 'm²/kWp', 'Incluye pasillos y retiros. Las alternativas usan el área por tipo de implantación.'),
       num('technical.groundM2PerKwp', 'Área en suelo por kWp (cálculo general)', 'm²/kWp'),
       num('technical.dcAcRatio', 'Relación CC/CA', '', 'Entre 0,8 y 1,6.'),
-      pct('technical.coverageTarget', 'Cobertura objetivo con compensación de excedentes', 'Fracción del consumo anual a cubrir si se valoran los excedentes.'),
       num('technical.gridCo2KgPerKwh', 'Factor de emisión del SNI', 'kg CO₂/kWh', 'Usa el factor oficial vigente (MAATE/CENACE).'),
     ],
   },

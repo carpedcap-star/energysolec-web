@@ -155,12 +155,12 @@ const paybackOf = (y: number | null) => (y == null || y > 7 ? 'optimizar' : y > 
 describe('caso residencial ESE-2026-000010: $189 al mes y 50 m² de techo', () => {
   const P0 = CalcParams.parse({ ...GERENCIA, pricing: { ...GERENCIA.pricing, vatOnCapex: 0, minimumProjectUsd: 0 } });
   const run = (p: CalcParams, kwh: number) => runStudy(StudyInput.parse({ mode: 'rapida', segment: 'residencial', objective: 'reducir_factura', province: 'Guayas', monthlyKwh: kwh, billedMonthlyUsd: 189, billedMonths: 1, surfaces: [{ type: 'techo_metalico', areaM2: 50 }] }), flat(1242), selectTariff({ segment: 'residencial', province: 'Guayas', monthlyKwh: kwh, p }), p);
-  it('sin compensación: se dimensiona por el consumo diurno y se evalúa además el balance neto 005/24', () => {
+  it('sin compensación: mismo sistema al 100 % y se evalúa además el balance neto 005/24', () => {
     const r = run(P0, 1300);
     const on = r.alternatives!.find((a) => a.key === 'onGrid')!;
-    expect(on.modules).toBeLessThan(Math.floor(50 / 6 / 0.73));        // limitado por el consumo de día, no por el techo
+    expect(on.modules).toBe(Math.floor(50 / 6 / 0.73));               // el techo limita: 11 paneles
     const nb = r.netBalanceOption!;
-    expect(nb.modules).toBe(Math.floor(50 / 6 / 0.73));                // 11 paneles: el techo es el límite
+    expect(nb.modules).toBe(on.modules);
     expect(nb.savingMonthlyUsd).toBeGreaterThan(on.summary!.savingMonthlyUsd);
     expect(nb.residualMonthlyUsd).toBeGreaterThan(0);                  // la factura nunca llega a cero
     expect(nb.investmentUsd).toBeCloseTo(nb.kwp * 850, 0);             // tramo hasta 20 kWp, IVA 0 %
@@ -177,5 +177,42 @@ describe('caso residencial ESE-2026-000010: $189 al mes y 50 m² de techo', () =
     expect(investmentLabel({ vatRate: 0 })).toBe('Inversión (IVA 0 %)');
     expect(investmentLabel({ vatRate: 0.15 })).toBe('Inversión (IVA 15 % incl.)');
     expect(run(P0, 1300).vatRate).toBe(0);
+  });
+});
+
+describe('dimensionamiento al 100 % del consumo y equivalente en años de factura', () => {
+  const NB = CalcParams.parse({ ...GERENCIA, financial: { ...GERENCIA.financial, exportCompensation: 'net_balance' }, pricing: { ...GERENCIA.pricing, vatOnCapex: 0, minimumProjectUsd: 0 } });
+  it('residencial $189 y 50 m²: ideal al 100 % con su superficie, viable con 11 paneles y años de factura', () => {
+    const r = runStudy(StudyInput.parse({ mode: 'rapida', segment: 'residencial', objective: 'reducir_factura', province: 'Guayas', monthlyKwh: 1300, billedMonthlyUsd: 189, billedMonths: 1, surfaces: [{ type: 'techo_metalico', areaM2: 50 }] }), flat(1242), selectTariff({ segment: 'residencial', province: 'Guayas', monthlyKwh: 1300, p: NB }), NB);
+    const id = r.idealSystem!;
+    const yieldNet = r.sizing.specificYieldYear1;
+    expect(id.kwp * yieldNet).toBeGreaterThan(1300 * 12 * 0.97);       // 100 % del consumo anual (± un panel)
+    expect(id.kwp * yieldNet).toBeLessThan(1300 * 12 * 1.04);
+    expect(id.limitedByArea).toBe(true);
+    expect(id.areaM2).toBeGreaterThan(50);                               // superficie total necesaria, no se oculta
+    const on = r.alternatives!.find((a) => a.key === 'onGrid')!;
+    expect(on.modules).toBe(11);                                         // viable con 50 m²
+    expect(on.coverage).toBeLessThan(id.coverage);
+    expect(id.investmentUsd).toBeCloseTo(id.kwp * 850, 0);               // ≤ 20 kWp: $850/kWp, IVA 0 %
+    expect(r.billYearsEquivalent!.ideal).toBeCloseTo(id.investmentUsd / (189 * 12), 2);
+    expect(r.billYearsEquivalent!.viable).toBeCloseTo(on.summary!.investmentUsd / (189 * 12), 2);
+    expect(r.billYearsEquivalent!.preliminary).toBe(true);
+    expect(on.summary!.residualMonthlyUsd).toBeGreaterThan(0);           // comercialización y tasas se mantienen
+  });
+  it('ejemplo del pedido: $6.825,50 con $189 al mes equivalen a 3,01 años de factura', () => {
+    expect(Math.round((6825.5 / (189 * 12)) * 100) / 100).toBe(3.01);
+  });
+  it('bombeo con techo, losa y terreno: ideal al 100 % y viable con las tres superficies', () => {
+    const t = effectiveCostTariff({ category: CAT, kwh: 42676.8, serviceUsd: 3482.07, energyUsd: 2804, distributor: 'CNEL EP', province: 'Guayas', p: NB });
+    const r = runStudy(realInput({ energyChargesUsd: 2804, surfaces: [{ type: 'terreno', areaM2: 930 }, { type: 'losa', areaM2: 120 }, { type: 'techo_metalico', areaM2: 250 }] }), flat(1242), t, NB);
+    const id = r.idealSystem!;
+    expect(id.kwp * r.sizing.specificYieldYear1).toBeGreaterThan(42676.8 * 12 * 0.97);
+    expect(id.limitedByArea).toBe(true);
+    const on = r.alternatives!.find((a) => a.key === 'onGrid')!;
+    const ps = r.surfaces!.perSurface;
+    expect(ps.at(-1)!.type).toBe('terreno');                             // techo y losa antes que el terreno
+    expect(on.modules).toBe(ps.reduce((a, x) => a + x.modules!, 0));
+    for (const x of ps) expect(x.usedAreaM2!).toBeLessThanOrEqual(x.areaM2!);
+    expect(r.billYearsEquivalent!.ideal).toBeCloseTo(id.investmentUsd / (3776.05 * 12), 2);
   });
 });

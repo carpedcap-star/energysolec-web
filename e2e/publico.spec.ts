@@ -84,10 +84,19 @@ test.describe('sitio público', () => {
     await page.getByRole('button', { name: 'Ver mi estudio y recibirlo por correo' }).click();
     await page.waitForURL(/\/calculadora\/estudio\/ESE-\d{4}-\d{6}\?t=/);
     for (const n of ['Energy On Grid', 'Energy Hybrid', 'Energy Off Grid']) await expect(page.getByRole('heading', { name: n })).toBeVisible();
-    for (const l of ['Potencia recomendada', 'Inversión (IVA 15 % incl.)', 'Ahorro mensual', 'Ahorro anual', 'Factura estimada después', 'Retorno simple'])
+    for (const l of ['Paneles de 730 W', 'Superficie requerida', 'Inversión (IVA 15 % incl.)', 'Cobertura energética', 'Factura después', 'Ahorro mensual', 'Ahorro anual', 'Equivale a'])
       await expect(page.getByText(l, { exact: true }).first()).toBeVisible();
-    await expect(page.getByText('$520/mes')).toBeVisible();
+    await expect(page.getByText(/Hoy pagas \$520 al mes/)).toBeVisible();
+    await expect(page.getByText(/pagarías a la distribuidora un importe equivalente al valor de tu sistema/)).toBeVisible();
     await expect(page.getByText(/^VAN$|^TIR$/)).toHaveCount(0);
+    // Descarga real del informe desde el botón (escritorio y celular): archivo PDF con su nombre.
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Descargar informe PDF' }).click()]);
+    expect(download.suggestedFilename()).toMatch(/^Estudio-ESE-\d{4}-\d{6}\.pdf$/);
+    const file = await download.path();
+    expect((await import('node:fs')).readFileSync(file).subarray(0, 5).toString()).toBe('%PDF-');
+    // El enlace de otro estudio con este token no sirve.
+    const other = page.url().replace(/ESE-(\d{4})-(\d{6})/, (_m, y, n) => `ESE-${y}-${String(Number(n) + 1000).padStart(6, '0')}`).replace('/calculadora/estudio/', '/api/study/').replace('?t=', '/pdf?t=');
+    expect((await page.request.get(other)).status()).toBe(403);
     await expectNoOverflow(page);
     // Informe PDF con la página de alternativas y ficha del lead en el CRM.
     const pdf = await page.request.get(page.url().replace('/calculadora/estudio/', '/api/study/').replace('?t=', '/pdf?t='));

@@ -164,7 +164,7 @@ function StudyDoc({ study, contact, company }: { study: Study; contact: ReportCo
             .filter(([, v]) => v).map(([k, v]) => <View key={k} style={s.tr}><Text style={{ width: 120, color: '#6b6767' }}>{k}</Text><Text>{v}</Text></View>)}
         </View>
 
-        <Text style={[s.h2, { marginTop: 14 }]}>Sistema recomendado</Text>
+        <Text style={[s.h2, { marginTop: 14 }]}>{r.idealSystem?.limitedByArea ? 'Sistema viable con la superficie disponible' : 'Sistema recomendado'}</Text>
         <View style={[s.row, { marginBottom: 6 }]}>
           <Kpi v={fmtKwp(z.kwp)} l="Potencia fotovoltaica" />
           <Kpi v={`${z.modules}`} l={`Módulos de referencia`} />
@@ -182,7 +182,26 @@ function StudyDoc({ study, contact, company }: { study: Study; contact: ReportCo
         <Text style={[s.muted, { marginBottom: 6 }]}>Consumo anual: {fmtKwh(r.consumption.annualKwh)}{r.consumption.estimatedFromBill ? ' (estimado a partir de la factura)' : ''}. Autoconsumo de la generación: {fmtPct(z.selfConsumptionRatio)}.</Text>
         <MonthlyChart cons={r.consumption.monthlyKwh} gen={z.monthlyGeneration} self={z.monthlySelfConsumed} />
 
-        <Text style={[s.h2, { marginTop: 14 }]}>Resultados económicos{onSum ? ' (sistema conectado a la red)' : ' (escenario base)'}</Text>
+        {r.idealSystem && (
+          <View wrap={false}>
+            <Text style={[s.h2, { marginTop: 14 }]}>Sistema ideal: 100 % del consumo energético anual</Text>
+            <View style={[s.row, { marginBottom: 6 }]}>
+              <Kpi v={fmtKwp(r.idealSystem.kwp)} l={`${r.idealSystem.modules} paneles de 730 W · inversor ${fmtNum(r.idealSystem.inverterKw)} kW`} />
+              <Kpi v={`${fmtNum(r.idealSystem.areaM2, 0)} m²`} l="Superficie requerida" />
+              <Kpi v={fmtUsd(r.idealSystem.investmentUsd)} l={investmentLabel(r)} />
+              <Kpi v={fmtPct(Math.min(1, r.idealSystem.coverage))} l="Cobertura energética" />
+            </View>
+            <View style={s.row}>
+              <Kpi v={fmtUsd(r.idealSystem.residualMonthlyUsd)} l="Factura mensual después" />
+              <Kpi v={fmtUsd(r.idealSystem.savingMonthlyUsd)} l="Ahorro mensual" />
+              <Kpi v={fmtYears(r.idealSystem.paybackYears)} l="Retorno simple (bruto)" />
+              <Kpi v={r.billYearsEquivalent?.ideal != null ? `${fmtNum(r.billYearsEquivalent.ideal, 2)} años` : '—'} l="Equivalente en años de factura" />
+            </View>
+            <Text style={s.note}>«Equivalente en años de factura» = inversión ÷ (factura mensual total promedio × 12){r.billYearsEquivalent?.preliminary ? ', con una sola factura (estimación preliminar)' : ''}. Es un indicador comercial: no es el retorno de la inversión, que se calcula con el ahorro real (retorno simple, VAN y TIR).{r.idealSystem.limitedByArea ? ' La superficie indicada no alcanza para el sistema ideal: los resultados siguientes corresponden al sistema viable con esa superficie.' : ''}</Text>
+          </View>
+        )}
+
+        <Text style={[s.h2, { marginTop: 14 }]}>Resultados económicos{onSum ? (r.idealSystem?.limitedByArea ? ' (sistema viable con la superficie disponible)' : ' (sistema conectado a la red)') : ' (escenario base)'}</Text>
         {onSum ? (<>
           <View style={[s.row, { marginBottom: 6 }]}>
             <Kpi v={fmtUsd(onSum.currentMonthlyUsd)} l="Factura mensual actual" />

@@ -76,8 +76,10 @@ describe('alternativas', () => {
   it('sin compensación los excedentes valen $0; con balance neto (005/24) se acreditan', () => {
     const sin = computeAlternatives(base({ p: withComp('none') })).alternatives[0];
     const con = computeAlternatives(base({ p: withComp('net_balance') })).alternatives[0];
-    expect(con.kwp).toBeGreaterThan(sin.kwp);
+    // Mismo sistema (100 % del consumo); sin compensación lo exportado no cubre consumo ni ahorra.
+    expect(con.kwp).toBe(sin.kwp);
     expect(con.coverage).toBeGreaterThan(sin.coverage);
+    expect(con.savingYear1).toBeGreaterThan(sin.savingYear1);
   });
   it('híbrido: respaldo por horas, beneficio de baterías separado, sin reducir demanda', () => {
     const ind = tariffByCode('SIERRA_SUR-IND-MV-HD')!;

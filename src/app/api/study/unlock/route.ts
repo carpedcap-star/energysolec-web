@@ -1,3 +1,4 @@
+import { after } from 'next/server';
 import { getStore } from '@/lib/data/store';
 import { clientMeta, guard, json, verifyHuman } from '@/lib/request';
 import { TURNSTILE_ACTIONS } from '@/lib/turnstile';
@@ -46,7 +47,8 @@ export async function POST(req: Request) {
     const token = studyToken(b.code);
     const link = `${SITE.url}/calculadora/estudio/${b.code}?t=${token}`;
     const company = await getContact();
-    Promise.resolve().then(async () => {
+    // after(): en una función serverless el trabajo posterior a la respuesta se completa (no se congela a medias).
+    after(async () => { try {
       const pdf = await renderStudyPdf({ ...study, unlocked: true }, { name: b.name, email: b.email, company: b.company || null, phone: b.phone || null });
       await sendEmail({
         to: b.email, template: 'estudio_solar', subject: `Tu estudio energético ${b.code} — Energy Solutions Ecuador`,
@@ -61,7 +63,7 @@ export async function POST(req: Request) {
         ['Consumo mensual', `${Math.round(r.consumption.annualKwh / 12)} kWh`], ['Potencia', fmtKwp(r.sizing.kwp)], ['Inversión', fmtUsd(base.capex.total)],
         ['Autoriza comunicaciones comerciales', b.acceptMarketing ? 'Sí' : 'No'],
       ], `${SITE.url}/admin/leads/${leadId}`);
-    }).catch((e) => console.error('post-unlock', e));
+    } catch (e) { console.error('post-unlock', e); } });
   }
 
   return json({ results: r, token: studyToken(b.code), leadId });
