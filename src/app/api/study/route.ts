@@ -69,5 +69,6 @@ async function calculate(input: StudyInputT, body: unknown) {
     } catch (e) { console.error('[planilla] no se pudo vincular al estudio', e); }
   }
 
-  return json({ code: study.code, teaser: { kwp: results.sizing.kwp, modules: results.sizing.modules, annualGeneration: results.sizing.annualGeneration } });
+  const c = results.commercial;
+  return json({ code: study.code, teaser: { kwp: c?.kwp ?? results.sizing.kwp, modules: c?.modules ?? results.sizing.modules, annualGeneration: c?.generationKwh ?? results.sizing.annualGeneration } });
 }

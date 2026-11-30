@@ -132,9 +132,7 @@ function StudyDoc({ study, contact, company }: { study: Study; contact: ReportCo
   const scName = ['Conservador', 'Base', 'Optimista'];
   const onAlt = r.alternatives?.find((a) => a.key === 'onGrid');
   const onSum = onAlt ? summaryOf(onAlt) : null;
-  return (
-    <Document title={`Estudio solar ${study.code}`} author={SITE.legalName} language="es">
-      {/* Portada */}
+  const cover = (
       <Page size="A4" style={s.cover}>
         <View style={{ padding: 48, flex: 1, justifyContent: 'space-between' }}>
           <Image src={LOGO_DARK} style={{ width: 190 }} />
@@ -150,6 +148,60 @@ function StudyDoc({ study, contact, company }: { study: Study; contact: ReportCo
           </View>
         </View>
       </Page>
+  );
+  // Estudios con estimación comercial: informe comercial de una página (sin VAN, TIR ni escenarios).
+  if (r.commercial) {
+    const c = r.commercial;
+    const yrs = (y: number | null) => (y == null ? '—' : `${fmtNum(y, 2)} años`);
+    return (
+      <Document title={`Estudio solar ${study.code}`} author={SITE.legalName} language="es">
+        {cover}
+        <Page size="A4" style={s.page}>
+          <View style={[s.row, { justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }]}>
+            <Image src={LOGO} style={{ width: 110 }} />
+            <Text style={s.muted}>Estudio {study.code} · {date}</Text>
+          </View>
+          <Text style={s.h2}>Tu consumo</Text>
+          <View style={[s.row, { marginBottom: 6 }]}>
+            <Kpi v={fmtUsd(c.currentMonthlyUsd)} l="Pagas al mes" />
+            <Kpi v={`${fmtNum(c.monthlyKwh, 0)} kWh`} l="Consumo mensual" />
+            <Kpi v={`${fmtNum(c.annualKwh, 0)} kWh`} l="Consumo anual" />
+          </View>
+          <Text style={[s.h2, { marginTop: 14 }]}>Sistema solar ideal: 100 % de tu consumo energético anual</Text>
+          <View style={[s.row, { marginBottom: 6 }]}>
+            <Kpi v={fmtKwp(c.kwp)} l={`${c.modules} paneles de ${c.moduleWp} W`} />
+            <Kpi v={`${fmtNum(c.areaRequiredM2, 0)} m²`} l="Superficie requerida" />
+            <Kpi v={`${fmtNum(c.generationKwh, 0)} kWh`} l="Generación estimada al año" />
+          </View>
+          {c.areaAvailableM2 != null && c.areaAdditionalM2 > 0 && (
+            <Text style={s.warn}>Superficie disponible {fmtNum(c.areaAvailableM2, 0)} m²; superficie adicional necesaria {fmtNum(c.areaAdditionalM2, 0)} m². La distribución definitiva la define el asesor técnico.</Text>
+          )}
+          <Text style={[s.h2, { marginTop: 14 }]}>Alternativas</Text>
+          <View style={s.table}>
+            <View style={[s.tr, s.th]}><Text style={{ flex: 2 }}>Alternativa</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{investmentLabel(r)}</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>Equivale a</Text></View>
+            <View style={s.tr}><Text style={{ flex: 2 }}>Energy On Grid</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{fmtUsd(c.onGrid.investmentUsd)}</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{yrs(c.onGrid.years)} de factura</Text></View>
+            {c.hybrid.map((h) => (
+              <View key={h.kwh} style={s.tr}><Text style={{ flex: 2 }}>Energy Hybrid · baterías de {h.kwh} kWh</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{fmtUsd(h.investmentUsd)}</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{yrs(h.years)} de factura</Text></View>
+            ))}
+          </View>
+          <Text style={s.note}>«Equivale a» = inversión ÷ (factura mensual promedio × 12): años de factura que equivalen al valor del sistema. No es un retorno financiero ni una garantía de recuperación de la inversión.</Text>
+          <View style={{ marginTop: 18, padding: 12, backgroundColor: '#f6f5f2' }}>
+            <Text>Estimación comercial preliminar, sujeta a validación técnica y condiciones de la distribuidora. La generación solar puede compensar el consumo energético, pero pueden permanecer cargos no energéticos en la factura. Producción de referencia de tu ubicación: {fmtNum(c.yieldKwhPerKwp, 0)} kWh por kWp al año ({pdfSafe(r.resource.source)}), sin ajustes por pérdidas.</Text>
+          </View>
+          <View style={{ marginTop: 18, padding: 14, backgroundColor: G, color: '#fff' }}>
+            <Text style={[s.h3, { color: Y }]}>Siguiente paso: habla con un asesor especializado</Text>
+            <Text>Equipos, marcas, autonomía de baterías, diseño definitivo, financiamiento y cotización formal.</Text>
+            <Text style={{ marginTop: 6 }}>WhatsApp {company.whatsappDisplay} · {company.email} · {SITE.domain}</Text>
+          </View>
+          <Footer code={study.code} wa={company.whatsappDisplay} />
+        </Page>
+      </Document>
+    );
+  }
+  return (
+    <Document title={`Estudio solar ${study.code}`} author={SITE.legalName} language="es">
+      {cover}
+
 
       {/* Resumen */}
       <Page size="A4" style={s.page}>

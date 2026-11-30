@@ -19,7 +19,7 @@ const SURFACES = [
   { id: 'techo_metalico', t: 'Techo metálico' },
   { id: 'techo_inclinado', t: 'Techo de teja o fibrocemento' },
   { id: 'losa', t: 'Losa de hormigón' },
-  { id: 'terreno', t: 'Terreno o piso' },
+  { id: 'terreno', t: 'Terreno (estructura hincada)' },
 ] as const;
 type SurfaceId = (typeof SURFACES)[number]['id'];
 
@@ -50,7 +50,7 @@ export function CalculatorWizard({ initialSegment, initialObjective, billUpload 
   const [geo, setGeo] = useState('');
   const human = useTurnstile(TURNSTILE_ACTIONS.study);
   const [pending, setPending] = useState<{ code: string; teaser: { kwp: number; modules: number; annualGeneration: number } } | null>(null);
-  const [done, setDone] = useState<{ r: StudyResult; token: string } | null>(null);
+  const [done, setDone] = useState<{ r: StudyResult; token: string; name: string } | null>(null);
   const [bill, setBill] = useState<BillResult | null>(null);
   const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }));
   const seg = f.segment as Seg;
@@ -149,13 +149,13 @@ export function CalculatorWizard({ initialSegment, initialObjective, billUpload 
     setBusy(false);
     if (!r?.ok) return setErr((await r?.json().catch(() => null))?.error ?? 'No se pudo enviar. Inténtalo de nuevo.');
     const j = await r.json();
-    track('generate_lead', { source: 'calculadora', segment: seg, value: j.results.scenarios.base.capex.total, currency: 'USD' });
-    setDone({ r: j.results, token: j.token });
+    track('generate_lead', { source: 'calculadora', segment: seg, value: j.results.commercial?.onGrid.investmentUsd ?? j.results.scenarios.base.capex.total, currency: 'USD' });
+    setDone({ r: j.results, token: j.token, name: String(d.get('name') ?? '') });
     history.replaceState(null, '', `/calculadora/estudio/${pending!.code}?t=${j.token}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  if (done) return <StudyResults r={done.r} code={pending!.code} token={done.token} />;
+  if (done) return <StudyResults r={done.r} code={pending!.code} token={done.token} clientName={done.name} />;
 
   if (pending) return (
     <div className="mx-auto max-w-2xl">
@@ -163,10 +163,10 @@ export function CalculatorWizard({ initialSegment, initialObjective, billUpload 
         <div className="bg-brand-dark p-6 text-white sm:p-8">
           <p className="eyebrow !text-brand">Estudio {pending.code}</p>
           <h2 className="font-display mt-3 text-2xl font-extrabold sm:text-3xl">Tu estudio de ahorro está listo.</h2>
-          <p className="mt-2 text-white/70">Registra tus datos para ver tu ahorro, la inversión y el retorno, y recibir el informe por correo.</p>
+          <p className="mt-2 text-white/70">Registra tus datos para ver tu sistema solar ideal, la inversión y su equivalencia en años de tu factura.</p>
           <div className="mt-6 grid grid-cols-2 gap-3 text-sm">
             <div className="rounded-xl bg-white/10 p-4"><p className="text-white/60">Potencia recomendada</p><p className="font-display text-2xl font-bold text-brand">{pending.teaser.kwp.toLocaleString('es-EC')} kWp</p></div>
-            <div className="rounded-xl bg-white/10 p-4 blur-[1px]"><p className="text-white/60">Ahorro y retorno</p><p className="font-display text-2xl font-bold">$ ••••</p></div>
+            <div className="rounded-xl bg-white/10 p-4 blur-[1px]"><p className="text-white/60">Inversión y años de factura</p><p className="font-display text-2xl font-bold">$ ••••</p></div>
           </div>
         </div>
         <form onSubmit={unlock} className="grid gap-4 p-6 sm:grid-cols-2 sm:p-8">

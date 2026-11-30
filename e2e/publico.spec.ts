@@ -25,7 +25,7 @@ test.describe('sitio público', () => {
     await page.getByRole('button', { name: 'Ver mi estudio y recibirlo por correo' }).click();
     await page.waitForURL(/\/calculadora\/estudio\/ESE-\d{4}-\d{6}\?t=/);
     await expect(page.getByText(/kWp/).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Compara tus alternativas' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Tu sistema solar ideal/ })).toBeVisible();
     await expectNoOverflow(page);
   });
 
@@ -46,7 +46,7 @@ test.describe('sitio público', () => {
       if (marketing) await page.getByRole('checkbox', { name: /Autorizo recibir información comercial/ }).check();
       await page.getByRole('button', { name: 'Ver mi estudio y recibirlo por correo' }).click();
       await page.waitForURL(/\/calculadora\/estudio\/ESE-\d{4}-\d{6}\?t=/);
-      await expect(page.getByRole('heading', { name: 'Compara tus alternativas' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Tu sistema solar ideal/ })).toBeVisible();
       const code = page.url().match(/ESE-\d{4}-\d{6}/)![0];
       const pdf = await page.request.get(page.url().replace('/calculadora/estudio/', '/api/study/').replace('?t=', '/pdf?t='));
       expect(pdf.status()).toBe(200);
@@ -73,7 +73,7 @@ test.describe('sitio público', () => {
     await page.getByLabel('Cantón o ciudad').fill('Guayaquil');
     await expect(page.getByLabel('Empresa distribuidora')).toContainText('Según mi ubicación: CNEL EP Guayaquil');
     await page.getByLabel('Techo metálico').check();
-    await page.getByLabel('Terreno o piso').check();
+    await page.getByLabel('Terreno (estructura hincada)').check();
     await page.getByLabel('Losa de hormigón').check();
     await page.locator('#a-techo_metalico').fill('150');
     await page.locator('#a-losa').fill('60');            // el terreno queda sin m² (desconocido)
@@ -83,11 +83,30 @@ test.describe('sitio público', () => {
     await page.getByRole('checkbox', { name: /Acepto la política de privacidad/ }).check();
     await page.getByRole('button', { name: 'Ver mi estudio y recibirlo por correo' }).click();
     await page.waitForURL(/\/calculadora\/estudio\/ESE-\d{4}-\d{6}\?t=/);
-    for (const n of ['Energy On Grid', 'Energy Hybrid', 'Energy Off Grid']) await expect(page.getByRole('heading', { name: n })).toBeVisible();
-    for (const l of ['Paneles de 730 W', 'Superficie requerida', 'Inversión (IVA 15 % incl.)', 'Cobertura energética', 'Factura después', 'Ahorro mensual', 'Ahorro anual', 'Equivale a'])
+    // Solo dos alternativas públicas; Off Grid no se muestra.
+    await expect(page.getByText('Energy On Grid', { exact: true })).toBeVisible();
+    await expect(page.getByText('Energy Hybrid', { exact: true })).toBeVisible();
+    await expect(page.getByText(/Off Grid/)).toHaveCount(0);
+    for (const l of ['Sistema solar', 'Superficie requerida', 'Generación estimada'])
       await expect(page.getByText(l, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(/^Paneles de \d+ W$/).first()).toBeVisible();
     await expect(page.getByText(/Hoy pagas \$520 al mes/)).toBeVisible();
-    await expect(page.getByText(/pagarías a la distribuidora un importe equivalente al valor de tu sistema/)).toBeVisible();
+    await expect(page.getByText(/Objetivo: generar el 100 % de tu consumo energético anual/)).toBeVisible();
+    await expect(page.getByText(/pagarías a la distribuidora el equivalente al valor de tu sistema fotovoltaico/)).toBeVisible();
+    await expect(page.getByText(/adicional necesaria/)).toHaveCount(0);   // terreno sin m²: no se calcula faltante
+    // Baterías: cambiar la capacidad actualiza la inversión y el mensaje de WhatsApp lleva los datos del estudio.
+    const hybridCard = page.locator('div').filter({ has: page.getByText('Energy Hybrid', { exact: true }) }).last();
+    await page.getByRole('radio', { name: '5 kWh', exact: true }).click();
+    const inv5 = await hybridCard.locator('.font-display').first().textContent();
+    await page.getByRole('radio', { name: '20 kWh', exact: true }).click();
+    await expect(hybridCard.locator('.font-display').first()).not.toHaveText(inv5!);
+    const wa = decodeURIComponent((await page.getByRole('link', { name: 'Contactar a un asesor especializado' }).getAttribute('href'))!);
+    expect(wa).toMatch(/ESE-\d{4}-\d{6}/);
+    expect(wa).toContain('Cliente Alternativas');
+    expect(wa).toContain('Energy Hybrid con baterías de 20 kWh');
+    expect(wa).toMatch(/Consumo mensual: 4[.,]?000 kWh/);
+    expect(wa).toMatch(/Factura mensual: \$520/);
+    expect(wa).toMatch(/Inversión estimada: \$/);
     await expect(page.getByText(/^VAN$|^TIR$/)).toHaveCount(0);
     // Descarga real del informe desde el botón (escritorio y celular): archivo PDF con su nombre.
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Descargar informe PDF' }).click()]);

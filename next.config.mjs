@@ -9,7 +9,14 @@ const securityHeaders = [
 export default {
   reactStrictMode: true,
   poweredByHeader: false,
-  serverExternalPackages: ['@react-pdf/renderer'],
+  serverExternalPackages: ['@react-pdf/renderer', 'pdfkit'],
+  // pdfkit carga sus fuentes estándar (Helvetica…) con un require dinámico que el rastreo de archivos no detecta: en Vercel
+  // faltaban y el PDF fallaba con «Cannot load the standard font». Se incluyen solo en las rutas que generan informes.
+  outputFileTracingIncludes: {
+    '/api/study/[code]/pdf': ['./node_modules/pdfkit/js/standard-fonts/**/*'],
+    '/api/study/unlock': ['./node_modules/pdfkit/js/standard-fonts/**/*'],
+    '/api/cron': ['./node_modules/pdfkit/js/standard-fonts/**/*'],
+  },
   // Carga de imágenes y fichas técnicas desde el panel (cada archivo se valida en servidor: 5 MB imagen, 15 MB PDF).
   experimental: { serverActions: { bodySizeLimit: '25mb' } },
   images: { remotePatterns: [{ protocol: 'https', hostname: '*.supabase.co' }] },

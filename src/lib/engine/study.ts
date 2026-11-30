@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import type { CalcParams } from './params';
 import { roundInverter, systemLossFactor, type SolarResource, type SizingResult, round } from './solar';
-import type { FinanceResult } from './finance';
+import { capex, type FinanceResult, type MountingPriceKey } from './finance';
 import type { Tariff } from './tariff';
-import { computeAlternatives, onGridAt, paybackRating, type Alternative, type AlternativeKey, type AlternativesInput, type PaybackRating, type SurfaceResult } from './alternatives';
+import { SURFACE_MOUNTING, type SurfaceType, computeAlternatives, onGridAt, paybackRating, type Alternative, type AlternativeKey, type AlternativesInput, type PaybackRating, type SurfaceResult } from './alternatives';
 import { computeBill, SCHEME_PERIODS, type BillLine, type BillOptions, type PeriodKey, type TariffStructure } from './tariff-v2';
 import { loadShape, nightShare, DEFAULT_PEAK } from './energy';
 
@@ -57,6 +57,63 @@ export const StudyInput = z.object({
 export type StudyInput = z.infer<typeof StudyInput>;
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
+
+export type CommercialEstimate = {
+  monthlyKwh: number; annualKwh: number; currentMonthlyUsd: number; billSource: string;
+  yieldKwhPerKwp: number; requiredKwp: number; moduleWp: number; modules: number; kwp: number; generationKwh: number;
+  areaRequiredM2: number; areaAvailableM2: number | null; areaAdditionalM2: number;
+  onGrid: { investmentUsd: number; years: number | null };
+  hybrid: { kwh: number; investmentUsd: number; years: number | null }[];
+  vatRate: number;
+};
+export const HYBRID_BATTERY_OPTIONS = [5, 10, 15, 20] as const;
+
+/**
+ * Fórmulas comerciales: consumo anual = promedio mensual × 12; kWp requeridos = consumo anual ÷ producción anual de
+ * referencia por kWp (fuentes de la ubicación, sin pérdidas); paneles = ⌈kWp ÷ potencia del panel⌉; inversión = kWp
+ * instalados × precio del tramo (y baterías en el híbrido) con los ajustes e IVA configurados. Años de factura =
+ * inversión ÷ (factura mensual promedio × 12).
+ */
+export function commercialEstimate(o: {
+  monthlyKwh: number[]; yieldPreLossPerKwp: number[]; currentMonthlyUsd: number; billSource: string;
+  surfaces: { type: SurfaceType; areaM2: number | null }[]; p: CalcParams;
+}): CommercialEstimate {
+  const t = o.p.technical;
+  const annualKwh = o.monthlyKwh.reduce((a, b) => a + b, 0);
+  const yieldRef = o.yieldPreLossPerKwp.reduce((a, b) => a + b, 0);
+  const moduleKw = t.moduleWp / 1000;
+  const requiredKwp = annualKwh / yieldRef;
+  const modules = Math.max(1, Math.ceil(requiredKwp / moduleKw - 1e-9));
+  const kwp = round(modules * moduleKw, 2);
+  const panelArea = t.moduleLengthM * t.moduleWidthM;
+  // Superficie: se llenan las superficies elegidas (techos y losas antes que el terreno si así lo configura Gerencia).
+  const ordered = [...o.surfaces].sort((a, b) => (t.groundLast && a.type === 'terreno' ? 1 : 0) - (t.groundLast && b.type === 'terreno' ? 1 : 0));
+  let left = modules, required = 0;
+  const mounting: Partial<Record<MountingPriceKey, number>> = {};
+  for (const s of ordered) {
+    const cap = s.areaM2 == null ? Infinity : Math.floor((s.areaM2 * t.surfaceUtilization[s.type]) / panelArea + 1e-9);
+    const n = Math.min(left, cap);
+    if (n <= 0) continue;
+    required += (n * panelArea) / t.surfaceUtilization[s.type];
+    mounting[SURFACE_MOUNTING[s.type]] = (mounting[SURFACE_MOUNTING[s.type]] ?? 0) + n * moduleKw;
+    left -= n;
+  }
+  const extraType = ordered[0]?.type ?? 'techo_metalico';
+  const additional = (left * panelArea) / t.surfaceUtilization[extraType];
+  required += additional;
+  const known = ordered.length > 0 && ordered.every((s) => s.areaM2 != null);
+  const cur = o.currentMonthlyUsd;
+  const years = (inv: number) => (cur > 0 ? round(inv / (cur * 12), 2) : null);
+  const onInv = r2(capex(o.p, kwp, 0, 1, { system: 'onGrid', mountingKwp: mounting }).total);
+  return {
+    monthlyKwh: round(annualKwh / 12, 0), annualKwh: round(annualKwh, 0), currentMonthlyUsd: r2(cur), billSource: o.billSource,
+    yieldKwhPerKwp: round(yieldRef, 0), requiredKwp: round(requiredKwp, 2), moduleWp: t.moduleWp, modules, kwp, generationKwh: round(kwp * yieldRef, 0),
+    areaRequiredM2: Math.ceil(required), areaAvailableM2: known ? ordered.reduce((a, s) => a + (s.areaM2 ?? 0), 0) : null, areaAdditionalM2: known ? Math.ceil(additional) : 0,
+    onGrid: { investmentUsd: onInv, years: years(onInv) },
+    hybrid: HYBRID_BATTERY_OPTIONS.map((kwh) => { const inv = r2(capex(o.p, kwp, kwh, 1, { system: 'hybrid', mountingKwp: mounting }).total); return { kwh, investmentUsd: inv, years: years(inv) }; }),
+    vatRate: o.p.pricing.vatOnCapex,
+  };
+}
 const PEAK_TO_DAYTIME: Record<string, number> = { manana: 0.55, mediodia: 0.7, tarde: 0.5, noche: 0.25, continuo: 0.45 };
 
 /** Tarifa con la que se calcula: del pliego oficial (estructura completa) o una tarifa manual heredada. */
@@ -117,6 +174,11 @@ export type StudyResult = {
     kwp: number; modules: number; inverterKw: number; areaM2: number; investmentUsd: number; coverage: number;
     savingMonthlyUsd: number; savingYearUsd: number; residualMonthlyUsd: number; paybackYears: number | null; limitedByArea: boolean;
   };
+  /**
+   * Estimación comercial pública (orden de Gerencia): 100 % del consumo anual con el rendimiento de referencia de la
+   * ubicación SIN pérdidas, paneles redondeados hacia arriba y precio del tramo. El resto del estudio es de uso interno.
+   */
+  commercial?: CommercialEstimate;
   /** Inversión ÷ (factura mensual total promedio × 12): años de factura que equivalen al valor del sistema. No es el retorno. */
   billYearsEquivalent?: { ideal: number | null; viable: number | null; preliminary: boolean };
   netBalanceOption?: { kwp: number; modules: number; investmentUsd: number; savingMonthlyUsd: number; residualMonthlyUsd: number; paybackYears: number | null; exportedShareNoComp: number } | null;
@@ -317,6 +379,7 @@ export function runStudy(input: StudyInput, resource: SolarResource & { candidat
     surfaces: alt.surfaces, alternatives: alt.alternatives, recommended: alt.recommended, engine: 2,
     paramsVersion: p.version, paramsPlaceholder: p.isPlaceholder, vatRate: p.pricing.vatOnCapex, billing, criticalWarnings: critical, warnings,
     paybackRating: rec?.summary ? paybackRating(rec.summary.paybackYears) : undefined, paybackOptimization, netBalanceOption, idealSystem, billYearsEquivalent,
+    commercial: commercialEstimate({ monthlyKwh: monthly, yieldPreLossPerKwp: resource.monthlyYieldPreLoss, currentMonthlyUsd: billing.currentMonthlyUsd, billSource: billing.source, surfaces, p }),
     disclaimer: 'Este estudio constituye una prefactibilidad técnica y económica referencial. No es una oferta ni una cotización formal: está sujeto a inspección en sitio, ingeniería definitiva, verificación regulatoria y cotización de Energy Solutions Ecuador S.A.S.',
   };
 }

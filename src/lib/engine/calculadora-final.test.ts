@@ -239,3 +239,45 @@ describe('auditoría de precios por tramo', () => {
     expect(mods(50, 'terreno')).toBe(11);
   });
 });
+
+describe('estimación comercial pública (orden definitiva)', () => {
+  const TABLA = [{ upToKwp: 10, usdPerKwp: 950 }, { upToKwp: 20, usdPerKwp: 850 }, { upToKwp: 100, usdPerKwp: 690 }, { upToKwp: 500, usdPerKwp: 625 }, { upToKwp: 1e9, usdPerKwp: 580 }];
+  const PC = CalcParams.parse({ ...GERENCIA, pricing: { ...GERENCIA.pricing, vatOnCapex: 0, minimumProjectUsd: 0, pvTiers: TABLA, hybridPvTiers: TABLA, batteryTiers: [{ upToKwh: 1e9, usdPerKwh: 380 }] } });
+  const est = async (o: { kwh: number; usd: number; surfaces?: { type: 'techo_metalico' | 'techo_inclinado' | 'losa' | 'terreno'; areaM2: number | null }[] }) => {
+    const { commercialEstimate } = await import('./study');
+    return commercialEstimate({ monthlyKwh: Array(12).fill(o.kwh), yieldPreLossPerKwp: DAYS_IN_MONTH.map((d) => (1300 * d) / 365), currentMonthlyUsd: o.usd, billSource: 'planilla', surfaces: o.surfaces ?? [], p: PC });
+  };
+  it('100 % del consumo anual sin pérdidas; paneles hacia arriba; precio del tramo; años de factura', async () => {
+    const c = await est({ kwh: 900, usd: 200 });
+    expect(c.annualKwh).toBe(10800);
+    expect(c.requiredKwp).toBeCloseTo(10800 / 1300, 2);              // 8,31 kWp
+    expect(c.modules).toBe(Math.ceil(10800 / 1300 / 0.73));           // 12 paneles
+    expect(c.kwp).toBeCloseTo(12 * 0.73, 6);                          // 8,76 kWp
+    expect(c.generationKwh).toBe(Math.round(8.76 * 1300));
+    expect(c.onGrid.investmentUsd).toBeCloseTo(8.76 * 950, 2);        // tramo hasta 10 kWp, IVA 0 %, sin recargos
+    expect(c.onGrid.years).toBeCloseTo((8.76 * 950) / 2400, 2);
+  });
+  it('híbrido: mismo sistema solar + baterías al precio configurado', async () => {
+    const c = await est({ kwh: 900, usd: 200 });
+    expect(c.hybrid.map((h) => h.kwh)).toEqual([5, 10, 15, 20]);
+    for (const h of c.hybrid) expect(h.investmentUsd).toBeCloseTo(8.76 * 950 + h.kwh * 380, 2);
+  });
+  it('superficies combinadas: no reduce la potencia; informa requerida, disponible y adicional', async () => {
+    const all = await est({ kwh: 900, usd: 200 });
+    const lim = await est({ kwh: 900, usd: 200, surfaces: [{ type: 'terreno', areaM2: 10 }, { type: 'techo_metalico', areaM2: 20 }, { type: 'losa', areaM2: 5 }] });
+    expect(lim.modules).toBe(all.modules);                            // la potencia no se recorta
+    expect(lim.areaAvailableM2).toBe(35);
+    expect(lim.areaAdditionalM2).toBeGreaterThan(0);
+    expect(lim.areaRequiredM2).toBeGreaterThan(35);
+    const ok = await est({ kwh: 900, usd: 200, surfaces: [{ type: 'techo_metalico', areaM2: 200 }] });
+    expect(ok.areaAdditionalM2).toBe(0);
+    const unknown = await est({ kwh: 900, usd: 200, surfaces: [{ type: 'techo_metalico', areaM2: null }] });
+    expect(unknown.areaAvailableM2).toBeNull();
+  });
+  it('ejemplo de la orden: $8.000 con $200 al mes = 3,33 años ≈ 3 años y 4 meses', async () => {
+    const { yearsMonths } = await import('../../components/calculator/results');
+    expect(Math.round((8000 / 2400) * 100) / 100).toBe(3.33);
+    expect(yearsMonths(8000 / 2400)).toBe('3 años y 4 meses');
+    expect(yearsMonths(1.02)).toBe('1 año');
+  });
+});

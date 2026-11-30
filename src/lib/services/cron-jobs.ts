@@ -1,7 +1,6 @@
 import 'server-only';
 import { getStore } from '../data/store';
 import type { OutboundMessage } from '../data/types';
-import { renderStudyPdf } from '../pdf/report';
 import { CACHE_TTL_DAYS, checkSources, REFERENCE_POINTS } from '../engine/resource';
 import { SITE } from '../site';
 import { afterFailure, billPurgeBefore, buildDigests, digestEmail, isExpired } from './followup';
@@ -44,6 +43,7 @@ async function retryOne(m: OutboundMessage, out: Record<string, number>) {
       const study = await store.getStudyByCode(a.code);
       const lead = study?.lead_id ? await store.getLead(study.lead_id) : null;
       if (!study || !lead) throw new Error(`No se pudo regenerar el PDF del estudio ${a.code}`);
+      const { renderStudyPdf } = await import('../pdf/report');
       attachments.push({ filename: `Estudio-${a.code}.pdf`, content: await renderStudyPdf({ ...study, unlocked: true }, { name: lead.full_name, email: lead.email, company: lead.company ?? null, phone: lead.phone ?? null }) });
     }
     await deliverEmail({ to: m.to_address, subject: m.payload.subject, html: m.payload.html, attachments });
