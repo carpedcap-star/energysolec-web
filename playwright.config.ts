@@ -46,6 +46,7 @@ export default defineConfig({
       SALES_NOTIFY_EMAIL: 'ventas@energysolec.test',
       APP_SECRET: 'e2e-app-secret',
       NEXT_TELEMETRY_DISABLED: '1',
+      E2E_UNOPTIMIZED_IMAGES: '1',
       // La suite compila más de 60 rutas en `next dev`. Con 4 GB, next dev llegaba a su umbral de memoria hacia la
       // prueba 16 (planillas) y se reiniciaba solo, cortando la petición en curso («socket hang up»).
       NODE_OPTIONS: '--max-old-space-size=8192',

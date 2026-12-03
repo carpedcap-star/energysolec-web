@@ -22,6 +22,8 @@ export default {
   },
   // Carga de imágenes y fichas técnicas desde el panel (cada archivo se valida en servidor: 5 MB imagen, 15 MB PDF).
   experimental: { serverActions: { bodySizeLimit: '25mb' } },
-  images: { remotePatterns: [{ protocol: 'https', hostname: '*.supabase.co' }] },
+  // E2E_UNOPTIMIZED_IMAGES solo lo define la suite e2e: en `next dev` el optimizador de imágenes ocupa las conexiones
+  // HTTP/1.1 del navegador y retrasaba otras peticiones (la descarga del PDF). Producción usa el optimizador de Vercel.
+  images: { remotePatterns: [{ protocol: 'https', hostname: '*.supabase.co' }], unoptimized: process.env.E2E_UNOPTIMIZED_IMAGES === '1' },
   async headers() { return [{ source: '/(.*)', headers: securityHeaders }]; },
 };
