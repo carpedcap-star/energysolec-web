@@ -4,8 +4,8 @@ import { roundInverter, systemLossFactor, type SolarResource, type SizingResult,
 import { capex, type FinanceResult, type MountingPriceKey } from './finance';
 import type { Tariff } from './tariff';
 import { SURFACE_MOUNTING, type SurfaceType, computeAlternatives, onGridAt, paybackRating, type Alternative, type AlternativeKey, type AlternativesInput, type PaybackRating, type SurfaceResult } from './alternatives';
-import { computeBill, SCHEME_PERIODS, type BillLine, type BillOptions, type PeriodKey, type TariffStructure } from './tariff-v2';
-import { loadShape, nightShare, DEFAULT_PEAK } from './energy';
+import { computeBill, splitMonthByPeriod, SCHEME_PERIODS, type BillLine, type BillOptions, type PeriodKey, type TariffStructure } from './tariff-v2';
+import { loadShape, nightShare, DEFAULT_PEAK, WEEKEND_FACTOR } from './energy';
 
 export const SURFACE_TYPES = ['techo_metalico', 'techo_inclinado', 'losa', 'terreno'] as const;
 
@@ -64,8 +64,11 @@ export type CommercialEstimate = {
   yieldKwhPerKwp: number;
   psh: number; requiredKwp: number; moduleWp: number; modules: number; kwp: number; generationMonthlyKwh: number; generationKwh: number;
   areaRequiredM2: number; areaAvailableM2: number | null; areaAdditionalM2: number;
-  onGrid: { investmentUsd: number; years: number | null };
-  hybrid: { kwh: number; investmentUsd: number; years: number | null }[];
+  /** Energía compensable al mes = mín(generación comercial, consumo) y su ahorro con la estructura tarifaria. */
+  compensableMonthlyKwh: number; savingMonthlyUsd: number; savingYearUsd: number; residualMonthlyUsd: number;
+  /** `years` = inversión ÷ (factura × 12), dato interno; `paybackYears` = inversión ÷ ahorro anual (retorno simple). */
+  onGrid: { investmentUsd: number; years: number | null; paybackYears: number | null };
+  hybrid: { kwh: number; investmentUsd: number; years: number | null; paybackYears: number | null }[];
   vatRate: number;
 };
 export const HYBRID_BATTERY_OPTIONS = [5, 10, 15, 20] as const;
@@ -78,6 +81,9 @@ export const HYBRID_BATTERY_OPTIONS = [5, 10, 15, 20] as const;
 export function commercialEstimate(o: {
   monthlyKwh: number[]; yieldPreLossPerKwp: number[]; currentMonthlyUsd: number; billSource: string;
   surfaces: { type: SurfaceType; areaM2: number | null }[]; p: CalcParams;
+  /** Estructura tarifaria del estudio: el ahorro solo reduce la energía (comercialización, demanda y tasas se mantienen). */
+  tariff?: { structure: TariffStructure; options?: BillOptions }; segment?: 'residencial' | 'comercial' | 'industrial';
+  periodShares?: Partial<Record<PeriodKey, number>>; demandKw?: number; powerFactor?: number;
 }): CommercialEstimate {
   const t = o.p.technical;
   const annualKwh = o.monthlyKwh.reduce((a, b) => a + b, 0);
@@ -109,12 +115,41 @@ export function commercialEstimate(o: {
   const cur = o.currentMonthlyUsd;
   const years = (inv: number) => (cur > 0 ? round(inv / (cur * 12), 2) : null);
   const onInv = r2(capex(o.p, kwp, 0, 1, { system: 'onGrid', mountingKwp: mounting }).total);
+
+  // Ahorro: se compensa como máximo el consumo de cada mes (mín(generación, consumo)); se valora con la tarifa del estudio
+  // (bloques, franjas, subsidio cruzado) y solo baja la energía: comercialización, demanda y tasas de terceros se mantienen.
+  const genM = kwp * perKwpMonth;
+  let saving = 0, floor = 0, comp = 0;
+  if (o.tariff) {
+    const s = o.tariff.structure;
+    const shares = (() => {
+      if (s.scheme === 'UNICO') return { unico: 1 } as Partial<Record<PeriodKey, number>>;
+      const given = o.periodShares && Object.keys(o.periodShares).length && Object.keys(o.periodShares).every((k) => SCHEME_PERIODS[s.scheme].includes(k as PeriodKey)) ? o.periodShares : null;
+      const raw = given ?? splitMonthByPeriod(s.scheme, 2027, 1, new Set(), (day, h) => loadShape(DEFAULT_PEAK[o.segment ?? 'residencial'])[h] * (day === 'laborable' ? 1 : WEEKEND_FACTOR[o.segment ?? 'residencial']));
+      const tot = Object.values(raw).reduce((a, b) => a + (b ?? 0), 0) || 1;
+      return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, (v ?? 0) / tot])) as Partial<Record<PeriodKey, number>>;
+    })();
+    const bill = (month: number, kwh: number) => computeBill(s, {
+      month, kwhByPeriod: Object.fromEntries(Object.entries(shares).map(([k, f]) => [k, (f ?? 0) * kwh])),
+      demandKw: o.demandKw, peakDemandKw: o.demandKw, dmMax12Kw: o.demandKw, powerFactor: o.powerFactor,
+    }, o.tariff!.options).total;
+    o.monthlyKwh.forEach((m, i) => {
+      const c = Math.min(genM, m);
+      comp += c;
+      saving += bill(i + 1, m) - bill(i + 1, m - c);
+      floor += bill(i + 1, 0);
+    });
+  }
+  const savingM = cur > 0 ? Math.max(0, Math.min(saving / 12, cur - floor / 12)) : saving / 12;
+  const payback = (inv: number) => (savingM > 0 ? round(inv / (savingM * 12), 1) : null);
   return {
     monthlyKwh: round(annualKwh / 12, 0), annualKwh: round(annualKwh, 0), currentMonthlyUsd: r2(cur), billSource: o.billSource,
     yieldKwhPerKwp: round(yieldRef, 0), requiredKwp: round(requiredKwp, 2), psh: t.commercialPsh, moduleWp: t.moduleWp, modules, kwp, generationMonthlyKwh: round(kwp * perKwpMonth, 0), generationKwh: round(kwp * perKwpMonth * 12, 0),
     areaRequiredM2: Math.ceil(required), areaAvailableM2: known ? ordered.reduce((a, s) => a + (s.areaM2 ?? 0), 0) : null, areaAdditionalM2: known ? Math.ceil(additional) : 0,
-    onGrid: { investmentUsd: onInv, years: years(onInv) },
-    hybrid: HYBRID_BATTERY_OPTIONS.map((kwh) => { const inv = r2(capex(o.p, kwp, kwh, 1, { system: 'hybrid', mountingKwp: mounting }).total); return { kwh, investmentUsd: inv, years: years(inv) }; }),
+    compensableMonthlyKwh: round(comp / 12, 0), savingMonthlyUsd: r2(savingM), savingYearUsd: r2(savingM * 12), residualMonthlyUsd: r2(Math.max(0, cur - savingM)),
+    onGrid: { investmentUsd: onInv, years: years(onInv), paybackYears: payback(onInv) },
+    // Las baterías dan respaldo; el ahorro de energía es el mismo del sistema solar.
+    hybrid: HYBRID_BATTERY_OPTIONS.map((kwh) => { const inv = r2(capex(o.p, kwp, kwh, 1, { system: 'hybrid', mountingKwp: mounting }).total); return { kwh, investmentUsd: inv, years: years(inv), paybackYears: payback(inv) }; }),
     vatRate: o.p.pricing.vatOnCapex,
   };
 }
@@ -383,7 +418,10 @@ export function runStudy(input: StudyInput, resource: SolarResource & { candidat
     surfaces: alt.surfaces, alternatives: alt.alternatives, recommended: alt.recommended, engine: 2,
     paramsVersion: p.version, paramsPlaceholder: p.isPlaceholder, vatRate: p.pricing.vatOnCapex, billing, criticalWarnings: critical, warnings,
     paybackRating: rec?.summary ? paybackRating(rec.summary.paybackYears) : undefined, paybackOptimization, netBalanceOption, idealSystem, billYearsEquivalent,
-    commercial: commercialEstimate({ monthlyKwh: monthly, yieldPreLossPerKwp: resource.monthlyYieldPreLoss, currentMonthlyUsd: billing.currentMonthlyUsd, billSource: billing.source, surfaces, p }),
+    commercial: commercialEstimate({
+      monthlyKwh: monthly, yieldPreLossPerKwp: resource.monthlyYieldPreLoss, currentMonthlyUsd: billing.currentMonthlyUsd, billSource: billing.source, surfaces, p,
+      tariff: { structure: s, options: tariff.options }, segment: input.segment, periodShares, demandKw, powerFactor: input.powerFactor,
+    }),
     disclaimer: 'Este estudio constituye una prefactibilidad técnica y económica referencial. No es una oferta ni una cotización formal: está sujeto a inspección en sitio, ingeniería definitiva, verificación regulatoria y cotización de Energy Solutions Ecuador S.A.S.',
   };
 }

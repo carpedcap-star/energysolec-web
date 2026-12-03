@@ -7,7 +7,7 @@ import { studyToken } from '@/lib/token';
 import { sendEmail, notifySales, esc } from '@/lib/services/messaging';
 import { SITE } from '@/lib/site';
 import { getContact } from '@/lib/site-settings';
-import { fmtKwp, fmtUsd } from '@/lib/format';
+import { fmtKwp, fmtNum, fmtUsd } from '@/lib/format';
 import type { StudyInput } from '@/lib/engine/study';
 
 export const runtime = 'nodejs';
@@ -55,13 +55,14 @@ export async function POST(req: Request) {
         to: b.email, template: 'estudio_solar', subject: `Tu estudio energético ${b.code} — Energy Solutions Ecuador`,
         attachments: [{ filename: `Estudio-${b.code}.pdf`, content: pdf }], attachmentRefs: [{ kind: 'study_pdf', code: b.code }],
         html: `<div style="font-family:Arial,sans-serif;color:#282626"><h2>Hola ${esc(b.name)},</h2><p>Adjuntamos tu estudio de prefactibilidad solar <b>${b.code}</b>.</p>
-          <p>Sistema solar ideal: <b>${fmtKwp(r.commercial?.kwp ?? r.sizing.kwp)}</b>${r.commercial ? ` (${r.commercial.modules} paneles)` : ''} · Inversión estimada: <b>${fmtUsd(r.commercial?.onGrid.investmentUsd ?? base.capex.total)}</b></p>
+          <p>Sistema solar ideal: <b>${r.commercial ? `${fmtNum(r.commercial.kwp, 2)} kWp` : fmtKwp(r.sizing.kwp)}</b>${r.commercial ? ` (${r.commercial.modules} paneles)` : ''} · Inversión estimada: <b>${fmtUsd(r.commercial?.onGrid.investmentUsd ?? base.capex.total)}</b>${r.commercial?.savingMonthlyUsd != null ? ` · Ahorro estimado: <b>${fmtUsd(r.commercial.savingMonthlyUsd)}/mes</b>` : ''}${r.commercial?.onGrid.paybackYears != null ? ` · Retorno simple estimado: <b>${fmtNum(r.commercial.onGrid.paybackYears, 1)} años</b>` : ''}</p>
           <p><a href="${link}">Ver el estudio en línea</a></p><p style="color:#666;font-size:12px">Estimación comercial preliminar, sujeta a validación técnica y condiciones de la distribuidora. La generación solar puede compensar el consumo energético, pero pueden permanecer cargos no energéticos en la factura.</p>
           <p>Energy Solutions Ecuador · WhatsApp ${company.whatsappDisplay}</p></div>`,
       });
       await notifySales(`Nuevo lead calculadora: ${b.name} (${input.segment})`, [
         ['Estudio', b.code], ['Empresa', b.company], ['Correo', b.email], ['WhatsApp', b.phone], ['Provincia', input.province],
-        ['Consumo mensual', `${Math.round(r.consumption.annualKwh / 12)} kWh`], ['Factura mensual', r.commercial ? fmtUsd(r.commercial.currentMonthlyUsd) : null], ['Potencia', fmtKwp(r.commercial?.kwp ?? r.sizing.kwp)], ['Paneles', r.commercial ? String(r.commercial.modules) : null], ['Inversión On Grid', fmtUsd(r.commercial?.onGrid.investmentUsd ?? base.capex.total)],
+        ['Consumo mensual', `${Math.round(r.consumption.annualKwh / 12)} kWh`], ['Factura mensual', r.commercial ? fmtUsd(r.commercial.currentMonthlyUsd) : null], ['Potencia', r.commercial ? `${fmtNum(r.commercial.kwp, 2)} kWp` : fmtKwp(r.sizing.kwp)], ['Paneles', r.commercial ? String(r.commercial.modules) : null], ['Inversión On Grid', fmtUsd(r.commercial?.onGrid.investmentUsd ?? base.capex.total)],
+        ['Ahorro estimado', r.commercial?.savingMonthlyUsd != null ? `${fmtUsd(r.commercial.savingMonthlyUsd)}/mes` : null], ['Retorno simple estimado', r.commercial?.onGrid.paybackYears != null ? `${fmtNum(r.commercial.onGrid.paybackYears, 1)} años` : null],
         ['Autoriza comunicaciones comerciales', b.acceptMarketing ? 'Sí' : 'No'],
       ], `${SITE.url}/admin/leads/${leadId}`);
     } catch (e) { console.error('post-unlock', e); } });

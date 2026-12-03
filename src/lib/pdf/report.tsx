@@ -6,6 +6,8 @@ import { getContact } from '../site-settings';
 import type { Study } from '../data/types';
 import type { StudyInput } from '../engine/study';
 import { SITE } from '../site';
+import { calcImagePath } from '../calculator-images';
+import type { CalcImageId } from '@/content/calculator-images';
 import { investmentLabel, summaryOf } from '@/components/calculator/alternatives';
 import { PAYBACK_RATING_LABEL, paybackRating } from '../engine/alternatives';
 import { fmtKwh, fmtKwp, fmtNum, fmtPct, fmtUsd, fmtYears, MONTHS_ES } from '../format';
@@ -149,55 +151,8 @@ function StudyDoc({ study, contact, company }: { study: Study; contact: ReportCo
         </View>
       </Page>
   );
-  // Estudios con estimación comercial: informe comercial de una página (sin VAN, TIR ni escenarios).
-  if (r.commercial) {
-    const c = r.commercial;
-    const yrs = (y: number | null) => (y == null ? '—' : `${fmtNum(y, 2)} años`);
-    return (
-      <Document title={`Estudio solar ${study.code}`} author={SITE.legalName} language="es">
-        {cover}
-        <Page size="A4" style={s.page}>
-          <View style={[s.row, { justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }]}>
-            <Image src={LOGO} style={{ width: 110 }} />
-            <Text style={s.muted}>Estudio {study.code} · {date}</Text>
-          </View>
-          <Text style={s.h2}>Tu consumo</Text>
-          <View style={[s.row, { marginBottom: 6 }]}>
-            <Kpi v={fmtUsd(c.currentMonthlyUsd)} l="Pagas al mes" />
-            <Kpi v={`${fmtNum(c.monthlyKwh, 0)} kWh`} l="Consumo mensual" />
-            <Kpi v={`${fmtNum(c.annualKwh, 0)} kWh`} l="Consumo anual" />
-          </View>
-          <Text style={[s.h2, { marginTop: 14 }]}>Sistema solar ideal: 100 % de tu consumo energético anual</Text>
-          <View style={[s.row, { marginBottom: 6 }]}>
-            <Kpi v={fmtKwp(c.kwp)} l={`${c.modules} paneles de ${c.moduleWp} W`} />
-            <Kpi v={`${fmtNum(c.areaRequiredM2, 0)} m²`} l="Superficie requerida" />
-            <Kpi v={`${fmtNum(c.generationKwh, 0)} kWh`} l={`Generación comercial estimada al año (${fmtNum(c.generationMonthlyKwh ?? c.generationKwh / 12, 0)} kWh/mes)`} />
-          </View>
-          {c.areaAvailableM2 != null && c.areaAdditionalM2 > 0 && (
-            <Text style={s.warn}>Superficie disponible {fmtNum(c.areaAvailableM2, 0)} m²; superficie adicional necesaria {fmtNum(c.areaAdditionalM2, 0)} m². La distribución definitiva la define el asesor técnico.</Text>
-          )}
-          <Text style={[s.h2, { marginTop: 14 }]}>Alternativas</Text>
-          <View style={s.table}>
-            <View style={[s.tr, s.th]}><Text style={{ flex: 2 }}>Alternativa</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{investmentLabel(r)}</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>Equivale a</Text></View>
-            <View style={s.tr}><Text style={{ flex: 2 }}>Energy On Grid</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{fmtUsd(c.onGrid.investmentUsd)}</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{yrs(c.onGrid.years)} de factura</Text></View>
-            {c.hybrid.map((h) => (
-              <View key={h.kwh} style={s.tr}><Text style={{ flex: 2 }}>Energy Hybrid · baterías de {h.kwh} kWh</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{fmtUsd(h.investmentUsd)}</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{yrs(h.years)} de factura</Text></View>
-            ))}
-          </View>
-          <Text style={s.note}>«Equivale a» = inversión ÷ (factura mensual promedio × 12): años de factura que equivalen al valor del sistema. No es un retorno financiero ni una garantía de recuperación de la inversión.</Text>
-          <View style={{ marginTop: 18, padding: 12, backgroundColor: '#f6f5f2' }}>
-            <Text>Estimación comercial preliminar, sujeta a validación técnica y condiciones de la distribuidora. La generación solar puede compensar el consumo energético, pero pueden permanecer cargos no energéticos en la factura. Generación comercial estimada con {fmtNum(c.psh ?? 4.5, 1)} horas solares pico × 30 días, sin ajustes por pérdidas: no es una producción garantizada. Referencia técnica complementaria de tu ubicación: {fmtNum(c.yieldKwhPerKwp, 0)} kWh por kWp al año ({pdfSafe(r.resource.source)}).</Text>
-          </View>
-          <View style={{ marginTop: 18, padding: 14, backgroundColor: G, color: '#fff' }}>
-            <Text style={[s.h3, { color: Y }]}>Siguiente paso: habla con un asesor especializado</Text>
-            <Text>Equipos, marcas, autonomía de baterías, diseño definitivo, financiamiento y cotización formal.</Text>
-            <Text style={{ marginTop: 6 }}>WhatsApp {company.whatsappDisplay} · {company.email} · {SITE.domain}</Text>
-          </View>
-          <Footer code={study.code} wa={company.whatsappDisplay} />
-        </Page>
-      </Document>
-    );
-  }
+  // Estudios con estimación comercial: propuesta comercial (sin VAN, TIR ni escenarios).
+  if (r.commercial) return <CommercialProposal study={study} contact={contact} company={company} date={date} place={`${input.city ? `${input.city}, ` : ''}${input.province}`} />;
   return (
     <Document title={`Estudio solar ${study.code}`} author={SITE.legalName} language="es">
       {cover}
@@ -392,6 +347,200 @@ function StudyDoc({ study, contact, company }: { study: Study; contact: ReportCo
           <Text>Agenda una inspección para validar la cubierta, el tablero eléctrico, las sombras y tu curva de consumo real.</Text>
           <Text style={{ marginTop: 6 }}>WhatsApp {company.whatsappDisplay} · {company.email} · {SITE.domain}</Text>
         </View>
+        <Footer code={study.code} wa={company.whatsappDisplay} />
+      </Page>
+    </Document>
+  );
+}
+
+
+// ---------------------------------------------------------------- Propuesta comercial (estudios con estimación comercial)
+const P = StyleSheet.create({
+  page: { paddingTop: 36, paddingBottom: 52, paddingHorizontal: 40, fontSize: 9.5, color: G, fontFamily: 'Helvetica', lineHeight: 1.4, backgroundColor: '#ffffff' },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 },
+  kicker: { fontSize: 8, letterSpacing: 1.5, color: B, fontFamily: 'Helvetica-Bold' },
+  h2: { fontSize: 20, fontFamily: 'Helvetica-Bold', marginTop: 4, marginBottom: 6, lineHeight: 1.25 },
+  lead: { color: '#5e5a5a', marginBottom: 14 },
+  card: { borderWidth: 1, borderColor: '#e7e5e2', borderRadius: 8, padding: 10, flexDirection: 'row', alignItems: 'center' },
+  label: { fontSize: 7.5, color: '#6b6767', textTransform: 'uppercase', letterSpacing: 0.6 },
+  value: { fontSize: 16, fontFamily: 'Helvetica-Bold', marginTop: 2, lineHeight: 1.2 },
+  sub: { fontSize: 8, color: '#6b6767', marginTop: 2 },
+  bullet: { width: 7, height: 7, backgroundColor: Y, borderRadius: 2, marginRight: 6, marginTop: 2.5 },
+});
+
+/** Imagen de la propuesta o, mientras no exista, un espacio gráfico neutro con el acento corporativo. */
+function PdfSlot({ id, w, h, dark }: { id: CalcImageId; w: number; h: number; dark?: boolean }) {
+  const src = calcImagePath(id);
+  if (src) return <Image src={src} style={{ width: w, height: h, objectFit: 'cover', borderRadius: 6 }} />;
+  return <View style={{ width: w, height: h, borderRadius: 6, backgroundColor: dark ? '#3a3737' : '#f3f2ef', justifyContent: 'flex-end', padding: 6 }}><View style={{ width: 18, height: 3, backgroundColor: Y, borderRadius: 2 }} /></View>;
+}
+
+function Indicator({ id, label, value, sub }: { id: CalcImageId; label: string; value: string; sub: string }) {
+  return (
+    <View style={[P.card, { width: '49%', marginBottom: 8 }]} wrap={false}>
+      <PdfSlot id={id} w={58} h={58} />
+      <View style={{ marginLeft: 10, flex: 1 }}>
+        <Text style={P.label}>{label}</Text>
+        <Text style={P.value}>{value}</Text>
+        <Text style={P.sub}>{sub}</Text>
+      </View>
+    </View>
+  );
+}
+
+function ProposalHeader({ code, date }: { code: string; date: string }) {
+  return (
+    <View style={P.head} fixed>
+      <Image src={LOGO} style={{ width: 104 }} />
+      <Text style={{ fontSize: 8, color: '#8a8686' }}>Propuesta {code} · {date}</Text>
+    </View>
+  );
+}
+
+function CommercialProposal({ study, contact, company, date, place }: { study: Study; contact: ReportContact; company: { whatsappDisplay: string; email: string }; date: string; place: string }) {
+  const r = study.results, c = r.commercial!;
+  const inv = investmentLabel(r);
+  const saving = c.savingMonthlyUsd ?? 0;
+  const yrs = (y: number | null | undefined) => (y == null ? '—' : `${fmtNum(y, 1)} años`);
+  const kwp = `${fmtNum(c.kwp, 2)} kWp`;
+  const pb = c.onGrid.paybackYears ?? null;
+  const qr = path.join(process.cwd(), 'public', 'brand', 'qr-whatsapp.png');
+  const who = contact.company || contact.name;
+  return (
+    <Document title={`Propuesta solar ${study.code}`} author={SITE.legalName} language="es">
+      {/* Portada */}
+      <Page size="A4" style={s.cover}>
+        <View style={{ padding: 48, flex: 1, justifyContent: 'space-between' }}>
+          <Image src={LOGO_DARK} style={{ width: 190 }} />
+          <View>
+            <View style={{ width: 48, height: 4, backgroundColor: Y, marginBottom: 16 }} />
+            <Text style={{ fontSize: 11, color: Y, fontFamily: 'Helvetica-Bold', letterSpacing: 2 }}>PROPUESTA SOLAR</Text>
+            <Text style={[s.h1, { color: '#fff', marginTop: 8 }]}>{who ? `${who},` : ''}{'\n'}tu energía, tu ahorro.</Text>
+            <View style={{ flexDirection: 'row', marginTop: 26 }}>
+              <View style={{ marginRight: 28 }}><Text style={{ fontSize: 26, fontFamily: 'Helvetica-Bold', color: Y, lineHeight: 1.2 }}>{kwp}</Text><Text style={{ color: '#d9d6d3', fontSize: 9 }}>{c.modules} paneles de {c.moduleWp} W</Text></View>
+              <View style={{ marginRight: 28 }}><Text style={{ fontSize: 26, fontFamily: 'Helvetica-Bold', color: '#fff', lineHeight: 1.2 }}>{fmtUsd(saving)}</Text><Text style={{ color: '#d9d6d3', fontSize: 9 }}>ahorro estimado al mes</Text></View>
+              {pb != null && <View><Text style={{ fontSize: 26, fontFamily: 'Helvetica-Bold', color: '#fff', lineHeight: 1.2 }}>{fmtNum(pb, 1)} años</Text><Text style={{ color: '#d9d6d3', fontSize: 9 }}>retorno simple estimado</Text></View>}
+            </View>
+            <Text style={{ fontSize: 10, color: '#a9a5a2', marginTop: 22 }}>{place} · {date}</Text>
+          </View>
+          <View style={[s.row, { justifyContent: 'space-between', fontSize: 9, color: '#a9a5a2' }]}>
+            <Text>Propuesta {study.code}</Text>
+            <Text>{SITE.domain}</Text>
+          </View>
+        </View>
+      </Page>
+
+      {/* Tu propuesta */}
+      <Page size="A4" style={P.page}>
+        <ProposalHeader code={study.code} date={date} />
+        <Text style={P.kicker}>TU PROPUESTA</Text>
+        <Text style={P.h2}>Un sistema para generar el 100 % de tu consumo</Text>
+        <Text style={P.lead}>Esto es lo que necesitas, cuánto inviertes y cuánto puedes ahorrar con la energía de tu propio techo.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+          <Indicator id="consumo" label="Tu consumo" value={`${fmtNum(c.monthlyKwh, 0)} kWh/mes`} sub={`Hoy pagas ${fmtUsd(c.currentMonthlyUsd)} al mes`} />
+          <Indicator id="potencia" label="Potencia instalada" value={kwp} sub={`${c.modules} paneles de ${c.moduleWp} W`} />
+          <Indicator id="superficie" label="Superficie requerida" value={`${fmtNum(c.areaRequiredM2, 0)} m²`}
+            sub={c.areaAvailableM2 != null ? (c.areaAdditionalM2 > 0 ? `Disponible ${fmtNum(c.areaAvailableM2, 0)} m²; faltan ${fmtNum(c.areaAdditionalM2, 0)} m²` : `Cabe en tus ${fmtNum(c.areaAvailableM2, 0)} m²`) : 'El asesor confirmará el espacio'} />
+          <Indicator id="generacion" label="Generación comercial estimada" value={`${fmtNum(c.generationMonthlyKwh ?? c.generationKwh / 12, 0)} kWh/mes`} sub={`${fmtNum(c.generationKwh, 0)} kWh al año`} />
+          <Indicator id="ahorro" label="Ahorro estimado" value={`${fmtUsd(saving)}/mes`} sub={`${fmtUsd(c.savingYearUsd ?? saving * 12)} al año; factura estimada ${fmtUsd(c.residualMonthlyUsd ?? c.currentMonthlyUsd - saving)}/mes`} />
+          <Indicator id="retorno" label="Retorno simple estimado" value={yrs(pb)} sub={`${inv}: ${fmtUsd(c.onGrid.investmentUsd)} (On Grid)`} />
+        </View>
+        <View style={{ marginTop: 10, borderWidth: 1, borderColor: '#e7e5e2', borderRadius: 8, padding: 14 }} wrap={false}>
+          <Text style={{ fontFamily: 'Helvetica-Bold', fontSize: 11, marginBottom: 8 }}>Tu factura mensual: hoy y con energía solar</Text>
+          {([['Hoy', c.currentMonthlyUsd, '#b9b5b2'], ['Con energía solar', c.residualMonthlyUsd ?? c.currentMonthlyUsd - saving, Y]] as [string, number, string][]).map(([k, v, color]) => (
+            <View key={k} style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+              <Text style={{ width: 92, fontSize: 9 }}>{k}</Text>
+              <View style={{ flex: 1, height: 16, backgroundColor: '#f3f2ef', borderRadius: 4 }}>
+                <View style={{ width: `${Math.max(2, Math.min(100, (v / Math.max(1, c.currentMonthlyUsd)) * 100))}%`, height: 16, backgroundColor: color, borderRadius: 4 }} />
+              </View>
+              <Text style={{ width: 64, textAlign: 'right', fontFamily: 'Helvetica-Bold' }}>{fmtUsd(v)}</Text>
+            </View>
+          ))}
+          <Text style={{ marginTop: 4 }}>Ahorras <Text style={{ fontFamily: 'Helvetica-Bold' }}>{fmtUsd(saving)} al mes</Text> ({fmtUsd(c.savingYearUsd ?? saving * 12)} al año). Con una inversión de {fmtUsd(c.onGrid.investmentUsd)} (On Grid), el retorno simple estimado es de <Text style={{ fontFamily: 'Helvetica-Bold' }}>{yrs(pb)}</Text>.</Text>
+        </View>
+        <View style={{ marginTop: 10, padding: 12, backgroundColor: '#f6f5f2', borderRadius: 8 }} wrap={false}>
+          <Text style={{ fontFamily: 'Helvetica-Bold', marginBottom: 3 }}>Cómo lo calculamos</Text>
+          <Text>Potencia = consumo mensual ÷ ({fmtNum(c.psh ?? 4.5, 1)} horas solares pico × 30 días), con paneles de {c.moduleWp} W. La generación es una estimación comercial, no una producción garantizada. El ahorro solo considera la energía que tu sistema compensa (hasta tu consumo); la comercialización, la demanda y las tasas de terceros se mantienen en tu factura. Retorno simple = inversión ÷ ahorro anual estimado.</Text>
+        </View>
+        <Footer code={study.code} wa={company.whatsappDisplay} />
+      </Page>
+
+      {/* Soluciones */}
+      <Page size="A4" style={P.page}>
+        <ProposalHeader code={study.code} date={date} />
+        <Text style={P.kicker}>ELIGE TU SOLUCIÓN</Text>
+        <Text style={[P.h2, { marginBottom: 12 }]}>Tres formas de aprovechar el sol</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          {([
+            ['on-grid', 'Energy On Grid', 'Máximo aprovechamiento de la energía solar para reducir tus costos de electricidad.', [[inv, fmtUsd(c.onGrid.investmentUsd)], ['Ahorro estimado', `${fmtUsd(saving)}/mes`], ['Retorno simple', yrs(pb)]]],
+            ['hybrid', 'Energy Hybrid', 'Ahorro y respaldo eléctrico con baterías ante cortes de luz, según la capacidad contratada.', [[`${inv} desde`, fmtUsd(c.hybrid[0].investmentUsd)], ['Ahorro estimado', `${fmtUsd(saving)}/mes`], ['Baterías', `${c.hybrid.map((h) => h.kwh).join(', ')} kWh`]]],
+            ['off-grid', 'Energy Off Grid', 'Independencia energética con generación solar y almacenamiento, sin depender de la red.', [['Propuesta', 'A la medida'], ['Dimensionamiento', 'Según tus cargas']]],
+          ] as [CalcImageId, string, string, [string, string][]][]).map(([id, title, benefit, rows]) => (
+            <View key={id} style={{ width: '32%', borderWidth: 1, borderColor: '#e7e5e2', borderRadius: 8, overflow: 'hidden' }} wrap={false}>
+              <PdfSlot id={id} w={163} h={109} />
+              <View style={{ padding: 9 }}>
+                <Text style={{ fontFamily: 'Helvetica-Bold', fontSize: 11, lineHeight: 1.25 }}>{title}</Text>
+                <Text style={{ fontSize: 8, color: '#5e5a5a', marginTop: 3, minHeight: 34 }}>{benefit}</Text>
+                {rows.map(([k, v]) => (
+                  <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: '#eeedeb', paddingVertical: 3 }}>
+                    <Text style={{ fontSize: 7.5, color: '#6b6767' }}>{k}</Text><Text style={{ fontSize: 8.5, fontFamily: 'Helvetica-Bold' }}>{v}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ))}
+        </View>
+        <View style={{ marginTop: 16 }} wrap={false}>
+          <Text style={{ fontFamily: 'Helvetica-Bold', fontSize: 11, marginBottom: 6 }}>Energy Hybrid: capacidades de almacenamiento</Text>
+          <View style={s.table}>
+            <View style={[s.tr, s.th]}><Text style={{ flex: 1.4 }}>Baterías</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{inv}</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>Ahorro estimado</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>Retorno simple</Text></View>
+            {c.hybrid.map((h) => (
+              <View key={h.kwh} style={s.tr}><Text style={{ flex: 1.4 }}>{h.kwh} kWh</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{fmtUsd(h.investmentUsd)}</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{fmtUsd(saving)}/mes</Text><Text style={{ flex: 1.2, textAlign: 'right' }}>{yrs(h.paybackYears)}</Text></View>
+            ))}
+          </View>
+          <Text style={s.note}>Las baterías proporcionan respaldo y autonomía durante los cortes de energía; no necesariamente un mayor ahorro económico. La autonomía real depende de los equipos que se respalden y se define con tu asesor. Energy Off Grid requiere un dimensionamiento a la medida de tus cargas.</Text>
+        </View>
+        <Footer code={study.code} wa={company.whatsappDisplay} />
+      </Page>
+
+      {/* Medidor bidireccional y cierre */}
+      <Page size="A4" style={P.page}>
+        <ProposalHeader code={study.code} date={date} />
+        <View style={{ backgroundColor: G, borderRadius: 10, padding: 18, color: '#fff' }} wrap={false}>
+          <Text style={{ fontSize: 8, letterSpacing: 1.5, color: Y, fontFamily: 'Helvetica-Bold' }}>BENEFICIO EXCLUSIVO</Text>
+          <Text style={{ fontSize: 20, fontFamily: 'Helvetica-Bold', marginTop: 4, lineHeight: 1.25 }}>¡Nosotros nos encargamos de todo!</Text>
+          <Text style={{ color: Y, fontFamily: 'Helvetica-Bold', marginTop: 2 }}>Tu trámite de medidor bidireccional, incluido.</Text>
+          <View style={{ flexDirection: 'row', marginTop: 12 }}>
+            <PdfSlot id="medidor" w={200} h={133} dark />
+            <View style={{ flex: 1, marginLeft: 14 }}>
+              <Text style={{ color: '#e6e4e1', fontSize: 9 }}>Al adquirir tu sistema fotovoltaico con Energy Solutions Ecuador, nos encargamos de la gestión del trámite de solicitud, documentación técnica y coordinación ante tu distribuidora eléctrica para la instalación del medidor bidireccional, sin costo adicional por nuestra gestión.</Text>
+              <Text style={{ color: '#e6e4e1', fontSize: 9, marginTop: 5 }}>Nuestro equipo especializado te acompaña durante todo el proceso, desde el diseño e instalación de tu sistema solar hasta la gestión de su conexión a la red eléctrica.</Text>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
+            {['Gestión de trámites incluida', 'Documentación técnica', 'Coordinación con la distribuidora', 'Acompañamiento especializado', 'Solución integral llave en mano'].map((b) => (
+              <View key={b} style={{ width: '50%', flexDirection: 'row', marginBottom: 4 }}><View style={P.bullet} /><Text style={{ fontSize: 9, color: '#fff' }}>{b}</Text></View>
+            ))}
+          </View>
+          <Text style={{ fontFamily: 'Helvetica-Bold', marginTop: 8 }}>Tú disfrutas los beneficios de la energía solar. Nosotros nos encargamos del proceso.</Text>
+          <Text style={{ fontSize: 7.5, color: '#a9a5a2', marginTop: 6 }}>La aprobación, la instalación del medidor y los plazos de atención están sujetos a los procedimientos de la distribuidora eléctrica correspondiente. Aplica a las soluciones conectadas a la red (On Grid e Hybrid).</Text>
+        </View>
+
+        <View style={{ marginTop: 16, borderWidth: 1, borderColor: '#e7e5e2', borderRadius: 10, padding: 18, flexDirection: 'row', alignItems: 'center' }} wrap={false}>
+          <View style={{ flex: 1, paddingRight: 14 }}>
+            <View style={{ width: 40, height: 4, backgroundColor: Y, marginBottom: 10 }} />
+            <Text style={{ fontSize: 18, fontFamily: 'Helvetica-Bold', lineHeight: 1.25 }}>¡Empieza a ahorrar con tu propia energía!</Text>
+            <Text style={{ marginTop: 6, color: '#5e5a5a' }}>Da el siguiente paso hacia una energía más eficiente, rentable y sostenible con Energy Solutions Ecuador.</Text>
+            <Text style={{ marginTop: 10, fontFamily: 'Helvetica-Bold' }}>WhatsApp {company.whatsappDisplay}</Text>
+            <Text>{SITE.domain} · {company.email}</Text>
+            <Image src={LOGO} style={{ width: 110, marginTop: 12 }} />
+          </View>
+          <View style={{ alignItems: 'center' }}>
+            <Image src={qr} style={{ width: 104, height: 104 }} />
+            <Text style={{ fontSize: 7.5, color: '#6b6767', marginTop: 4 }}>Escanea y escríbenos</Text>
+          </View>
+        </View>
+        <Text style={[s.note, { marginTop: 14 }]}>Estimación comercial preliminar, sujeta a validación técnica y condiciones de la distribuidora. La generación solar puede compensar el consumo energético, pero pueden permanecer cargos no energéticos en la factura. {inv}: impuestos según la configuración vigente de Energy Solutions Ecuador. Equipos, marcas, autonomía, diseño definitivo, financiamiento y cotización formal: consulta a tu asesor.</Text>
         <Footer code={study.code} wa={company.whatsappDisplay} />
       </Page>
     </Document>

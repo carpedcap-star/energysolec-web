@@ -1,0 +1,1 @@
+Imágenes de la propuesta comercial (ver src/content/calculator-images.ts y scripts/optimizar-imagenes-calculadora.mjs).

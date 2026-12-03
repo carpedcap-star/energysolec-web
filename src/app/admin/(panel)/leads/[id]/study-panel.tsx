@@ -17,6 +17,13 @@ export function StudyPanel({ studies }: { studies: Study[] }) {
         return (
           <article key={st.id} className="card mt-3 p-5 text-sm">
             <p className="font-medium">{st.code} <span className="font-normal text-muted">· {fmtEc(st.created_at)} · {r.tariff.name}{r.tariff.isPlaceholder ? ' (provisional)' : ''}</span></p>
+            {r.commercial && (
+              <p className="mt-1 rounded-lg bg-surface px-3 py-2">
+                <b>Propuesta comercial:</b> {fmtNum(r.commercial.kwp, 2)} kWp · {r.commercial.modules} paneles · inversión On Grid {fmtUsd(r.commercial.onGrid.investmentUsd)}
+                {r.commercial.savingMonthlyUsd != null ? ` · ahorro ${fmtUsd(r.commercial.savingMonthlyUsd)}/mes` : ''}
+                {r.commercial.onGrid.paybackYears != null ? ` · retorno simple ${fmtNum(r.commercial.onGrid.paybackYears, 1)} años` : ''} · factura {fmtUsd(r.commercial.currentMonthlyUsd)}/mes
+              </p>
+            )}
             <p className="mt-1 text-muted">
               Consumo {fmtKwh(r.consumption.annualKwh)}/año{r.consumption.estimatedFromBill ? ' (estimado desde la factura)' : ''}
               {inp.surfaces?.length ? ` · Superficies: ${inp.surfaces.map((s) => `${SURFACE[s.type] ?? s.type} ${s.areaM2 == null ? '(área por confirmar)' : `${fmtNum(s.areaM2, 0)} m²`}`).join(', ')}` : ' · Superficie no indicada'}

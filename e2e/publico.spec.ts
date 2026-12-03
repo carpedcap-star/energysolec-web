@@ -25,7 +25,7 @@ test.describe('sitio público', () => {
     await page.getByRole('button', { name: 'Ver mi estudio y recibirlo por correo' }).click();
     await page.waitForURL(/\/calculadora\/estudio\/ESE-\d{4}-\d{6}\?t=/);
     await expect(page.getByText(/kWp/).first()).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Tu sistema solar ideal/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /tu sistema solar ideal/i })).toBeVisible();
     await expectNoOverflow(page);
   });
 
@@ -46,7 +46,7 @@ test.describe('sitio público', () => {
       if (marketing) await page.getByRole('checkbox', { name: /Autorizo recibir información comercial/ }).check();
       await page.getByRole('button', { name: 'Ver mi estudio y recibirlo por correo' }).click();
       await page.waitForURL(/\/calculadora\/estudio\/ESE-\d{4}-\d{6}\?t=/);
-      await expect(page.getByRole('heading', { name: /Tu sistema solar ideal/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /tu sistema solar ideal/i })).toBeVisible();
       const code = page.url().match(/ESE-\d{4}-\d{6}/)![0];
       const pdf = await page.request.get(page.url().replace('/calculadora/estudio/', '/api/study/').replace('?t=', '/pdf?t='));
       expect(pdf.status()).toBe(200);
@@ -83,19 +83,22 @@ test.describe('sitio público', () => {
     await page.getByRole('checkbox', { name: /Acepto la política de privacidad/ }).check();
     await page.getByRole('button', { name: 'Ver mi estudio y recibirlo por correo' }).click();
     await page.waitForURL(/\/calculadora\/estudio\/ESE-\d{4}-\d{6}\?t=/);
-    // Solo dos alternativas públicas; Off Grid no se muestra.
+    // Tres soluciones: On Grid y Hybrid con cifras; Off Grid a la medida, sin inversión publicada.
     await expect(page.getByText('Energy On Grid', { exact: true })).toBeVisible();
     await expect(page.getByText('Energy Hybrid', { exact: true })).toBeVisible();
-    await expect(page.getByText(/Off Grid/)).toHaveCount(0);
-    for (const l of ['Sistema solar', 'Superficie requerida', 'Generación comercial estimada'])
+    await expect(page.getByText('Energy Off Grid', { exact: true })).toBeVisible();
+    await expect(page.getByText(/dimensionamiento a la medida de tus cargas/)).toBeVisible();
+    for (const l of ['Potencia instalada', 'Superficie requerida', 'Generación comercial estimada', 'Ahorro estimado', 'Retorno simple estimado'])
       await expect(page.getByText(l, { exact: true }).first()).toBeVisible();
-    await expect(page.getByText(/^Paneles de \d+ W$/).first()).toBeVisible();
-    await expect(page.getByText(/Hoy pagas \$520 al mes/)).toBeVisible();
-    await expect(page.getByText(/Objetivo: generar el 100 % de tu consumo energético anual/)).toBeVisible();
-    await expect(page.getByText(/pagarías a la distribuidora el equivalente al valor de tu sistema fotovoltaico/)).toBeVisible();
-    await expect(page.getByText(/adicional necesaria/)).toHaveCount(0);   // terreno sin m²: no se calcula faltante
+    await expect(page.getByText(/^\d+ paneles de \d+ W$/).first()).toBeVisible();
+    await expect(page.getByText(/Hoy pagas \$520 al mes/).first()).toBeVisible();
+    await expect(page.getByText(/100 % de tu consumo energético/)).toBeVisible();
+    await expect(page.getByText(/años de factura/)).toHaveCount(0);
+    await expect(page.getByText(/faltan/)).toHaveCount(0);   // terreno sin m²: no se calcula faltante
+    await expect(page.getByRole('heading', { name: '¡Nosotros nos encargamos de todo!' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: '¡Empieza a ahorrar con tu propia energía!' })).toBeVisible();
     // Baterías: cambiar la capacidad actualiza la inversión y el mensaje de WhatsApp lleva los datos del estudio.
-    const hybridCard = page.locator('div').filter({ has: page.getByText('Energy Hybrid', { exact: true }) }).last();
+    const hybridCard = page.locator('article').filter({ has: page.getByText('Energy Hybrid', { exact: true }) });
     await page.getByRole('radio', { name: '5 kWh', exact: true }).click();
     const inv5 = await hybridCard.locator('.font-display').first().textContent();
     await page.getByRole('radio', { name: '20 kWh', exact: true }).click();
@@ -108,8 +111,13 @@ test.describe('sitio público', () => {
     expect(wa).toMatch(/Factura mensual: \$520/);
     expect(wa).toMatch(/Inversión estimada: \$/);
     await expect(page.getByText(/^VAN$|^TIR$/)).toHaveCount(0);
+    // El medidor bidireccional solo aplica a soluciones conectadas a la red.
+    await page.getByRole('button', { name: /Energy Off Grid/ }).click();
+    await expect(page.getByRole('heading', { name: '¡Nosotros nos encargamos de todo!' })).toHaveCount(0);
+    await page.getByRole('button', { name: /Energy On Grid/ }).click();
+    await expect(page.getByRole('heading', { name: '¡Nosotros nos encargamos de todo!' })).toBeVisible();
     // Descarga real del informe desde el botón (escritorio y celular): archivo PDF con su nombre.
-    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Descargar informe PDF' }).click()]);
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Descargar propuesta PDF' }).click()]);
     expect(download.suggestedFilename()).toMatch(/^Estudio-ESE-\d{4}-\d{6}\.pdf$/);
     const file = await download.path();
     expect((await import('node:fs')).readFileSync(file).subarray(0, 5).toString()).toBe('%PDF-');

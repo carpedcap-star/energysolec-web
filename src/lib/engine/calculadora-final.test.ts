@@ -300,3 +300,27 @@ describe('estimación comercial pública (orden definitiva)', () => {
     expect(yearsMonths(1.02)).toBe('1 año');
   });
 });
+
+describe('ahorro comercial y retorno simple', () => {
+  const TABLA = [{ upToKwp: 10, usdPerKwp: 950 }, { upToKwp: 20, usdPerKwp: 850 }, { upToKwp: 100, usdPerKwp: 690 }, { upToKwp: 500, usdPerKwp: 625 }, { upToKwp: 1e9, usdPerKwp: 580 }];
+  const PC = CalcParams.parse({ ...GERENCIA, pricing: { ...GERENCIA.pricing, vatOnCapex: 0, minimumProjectUsd: 0, pvTiers: TABLA, hybridPvTiers: TABLA } });
+  const study = (kwh: number, usd: number) => runStudy(StudyInput.parse({ mode: 'rapida', segment: 'residencial', objective: 'reducir_factura', province: 'Guayas', monthlyKwh: kwh, billedMonthlyUsd: usd, billedMonths: 1 }), flat(1242), selectTariff({ segment: 'residencial', province: 'Guayas', monthlyKwh: kwh, p: PC }), PC);
+  it('residencial: el ahorro se limita al consumo compensable y la factura conserva los cargos no energéticos', () => {
+    const c = study(1000, 189).commercial!;
+    expect(c.generationMonthlyKwh).toBeGreaterThanOrEqual(1000);           // 8,03 kWp × 135 = 1.084 kWh
+    expect(c.compensableMonthlyKwh).toBe(1000);                           // nunca más que el consumo
+    expect(c.savingMonthlyUsd).toBeGreaterThan(0);
+    expect(c.residualMonthlyUsd).toBeGreaterThan(0);                       // comercialización y tasas se mantienen
+    expect(c.savingMonthlyUsd + c.residualMonthlyUsd).toBeCloseTo(189, 2);
+    expect(c.onGrid.paybackYears).toBeCloseTo(c.onGrid.investmentUsd / (c.savingMonthlyUsd * 12), 1);
+    for (const h of c.hybrid) expect(h.paybackYears).toBeCloseTo(h.investmentUsd / (c.savingMonthlyUsd * 12), 1);   // baterías: respaldo, no más ahorro
+    expect(c.kwp).toBe(8.03);
+  });
+  it('bombeo con tarifa especial: solo baja la energía (costo efectivo), no la demanda', () => {
+    const t = effectiveCostTariff({ category: CAT, kwh: 42676.8, serviceUsd: 3482.07, energyUsd: 2804, distributor: 'CNEL EP', province: 'Guayas', p: PC });
+    const c = runStudy(realInput({ energyChargesUsd: 2804, surfaces: [] }), flat(1242), t, PC).commercial!;
+    expect(c.compensableMonthlyKwh).toBeCloseTo(42677, -1);
+    expect(c.savingMonthlyUsd).toBeCloseTo(2804, 0);                        // energía compensada al costo efectivo
+    expect(c.residualMonthlyUsd).toBeCloseTo(3776.05 - 2804, 0);            // demanda, comercialización y tasas
+  });
+});

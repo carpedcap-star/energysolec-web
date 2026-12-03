@@ -8,6 +8,7 @@ import { getUtm, track } from '../consent';
 import { TURNSTILE_ERROR, useTurnstile } from '@/components/turnstile';
 import { TURNSTILE_ACTIONS } from '@/lib/turnstile';
 import { BillUpload, type BillResult } from './bill-upload';
+import type { CalcImageSet } from '@/lib/calculator-images';
 
 type Seg = 'residencial' | 'comercial' | 'industrial';
 export type DistributorOpt = { code: string; name: string };
@@ -31,8 +32,8 @@ const num = (x: unknown) => (x === '' || x == null || !Number.isFinite(Number(x)
  * Calculadora en una sola pantalla: el cliente sube su planilla (la IA lee consumo, valor, distribuidora, tarifa,
  * demanda, franjas y cargos), confirma la ubicación solo si no se pudo leer, indica superficies si las conoce y calcula.
  */
-export function CalculatorWizard({ initialSegment, initialObjective, billUpload = false, distributors, coverage }: {
-  initialSegment?: Seg; initialObjective?: string; billUpload?: boolean;
+export function CalculatorWizard({ initialSegment, initialObjective, billUpload = false, distributors, coverage, images }: {
+  initialSegment?: Seg; initialObjective?: string; billUpload?: boolean; images?: CalcImageSet;
   distributors: DistributorOpt[]; coverage: CoverageOpt[]; tariffChoices?: TariffChoices;
 }) {
   const [f, setF] = useState<Record<string, any>>({
@@ -155,7 +156,7 @@ export function CalculatorWizard({ initialSegment, initialObjective, billUpload 
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  if (done) return <StudyResults r={done.r} code={pending!.code} token={done.token} clientName={done.name} />;
+  if (done) return <StudyResults r={done.r} code={pending!.code} token={done.token} clientName={done.name} images={images} />;
 
   if (pending) return (
     <div className="mx-auto max-w-2xl">

@@ -3,6 +3,7 @@ import { COVERAGE, DISTRIBUTORS } from '@/content/tarifas/pliego-2026';
 import { TARIFF_CHOICES } from '@/lib/services/tariff-select';
 import { CalculatorWizard } from '@/components/calculator/wizard';
 import { billAiEnabled } from '@/lib/services/bill-extractor';
+import { availableCalcImages } from '@/lib/calculator-images';
 
 export const metadata: Metadata = {
   title: 'Calculadora solar Ecuador',
@@ -22,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <h1 className="font-display mt-3 text-4xl font-extrabold sm:text-5xl">Descubre cuánto puedes ahorrar</h1>
           <p className="mt-4 text-muted">Irradiación de tu ubicación, tu consumo y tu tarifa. Sube tu planilla y compara tres alternativas: conectada a la red, híbrida con baterías y aislada, con todos los supuestos visibles.</p>
         </div>
-        <CalculatorWizard distributors={DISTRIBUTORS.map(({ code, name }) => ({ code, name }))} coverage={COVERAGE} tariffChoices={TARIFF_CHOICES} initialSegment={seg} initialObjective={q.objetivo} billUpload={billAiEnabled()} />
+        <CalculatorWizard distributors={DISTRIBUTORS.map(({ code, name }) => ({ code, name }))} coverage={COVERAGE} tariffChoices={TARIFF_CHOICES} initialSegment={seg} initialObjective={q.objetivo} billUpload={billAiEnabled()} images={availableCalcImages()} />
       </div>
     </section>
   );
