@@ -12,7 +12,7 @@ import { SITE, waLink } from '@/lib/site';
 /** Páginas que empiezan con un encabezado oscuro (portada, PageHero y landings de Soluciones). */
 const DARK_HERO_PATHS = ['/', '/proyectos', '/servicios', '/marcas', '/tienda', '/contacto', '/nosotros', '/financiamiento', '/blog'];
 
-export function Header({ logo, logoDark }: { logo: string; logoDark: string }) {
+export function Header({ logo, logoDark, hide = [] }: { logo: string; logoDark: string; hide?: string[] }) {
   const path = usePathname();
   const { count } = useCart();
   const [open, setOpen] = useState(false);
@@ -21,7 +21,8 @@ export function Header({ logo, logoDark }: { logo: string; logoDark: string }) {
   const dark = (DARK_HERO_PATHS.includes(path) || path.startsWith('/soluciones/')) && !scrolled && !open;
   useEffect(() => { const f = () => setScrolled(window.scrollY > 24); f(); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f); }, []);
   useEffect(() => setOpen(false), [path]);
-  const main = NAV.filter((n) => !['/', '/nosotros', '/blog', '/financiamiento'].includes(n.href));
+  const nav = NAV.filter((n) => !hide.includes(n.href));
+  const main = nav.filter((n) => !['/', '/nosotros', '/blog', '/financiamiento'].includes(n.href));
 
   return (
     <header className={`fixed inset-x-0 top-0 z-40 transition-colors ${dark ? 'bg-transparent' : 'border-b border-line bg-white/95 backdrop-blur'}`}>
@@ -54,7 +55,7 @@ export function Header({ logo, logoDark }: { logo: string; logoDark: string }) {
       {open && (
         <nav className="max-h-[calc(100vh-68px)] overflow-y-auto border-t border-line bg-white xl:hidden" aria-label="Móvil">
           <div className="container-site grid gap-1 py-4">
-            {NAV.map((n) => (
+            {nav.map((n) => (
               <div key={n.href}>
                 <Link href={n.children ? n.children[0].href : n.href} className="block rounded-lg px-3 py-2.5 font-medium hover:bg-surface">{n.label}</Link>
                 {n.children && <div className="ml-3 border-l border-line pl-3">{n.children.map((c) => <Link key={c.href} href={c.href} className="block px-3 py-2 text-sm text-muted">{c.label}</Link>)}</div>}

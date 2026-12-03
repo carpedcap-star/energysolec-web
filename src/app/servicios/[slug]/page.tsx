@@ -27,8 +27,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
         {s.cover && <img src={s.cover} alt={s.name} className="mt-8 aspect-[16/9] w-full rounded-3xl object-cover" />}
         {s.isPlaceholder ? (
           <>
-            <p className="placeholder-badge mt-6">Contenido provisional</p>
-            <p className="mt-4 leading-relaxed text-muted">La descripción detallada, los beneficios y el alcance de este servicio se publicarán con información validada por el área de Ingeniería. Escríbenos y te contamos cómo podemos ayudarte.</p>
+            <p className="mt-6 text-lg leading-relaxed text-muted">Cuéntanos tu proyecto y un ingeniero te explicará el alcance, los plazos y la propuesta de este servicio para tu caso.</p>
           </>
         ) : (
           <>

@@ -5,7 +5,7 @@ import { SITE } from '@/lib/site';
 import type { Contact } from '@/lib/services/site-settings';
 import { SocialLinks } from './social-links';
 
-export function Footer({ logoDark, contact: c }: { logoDark: string; contact: Contact & { whatsappDisplay: string } }) {
+export function Footer({ logoDark, contact: c, hide = [] }: { logoDark: string; contact: Contact & { whatsappDisplay: string }; hide?: string[] }) {
   return (
     <footer className="bg-brand-dark text-white/75">
       <div className="container-site grid gap-10 py-16 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
@@ -16,11 +16,11 @@ export function Footer({ logoDark, contact: c }: { logoDark: string; contact: Co
         <div>
           <p className="mb-4 text-sm font-semibold text-white">Soluciones</p>
           <ul className="space-y-2 text-sm">{NAV[1].children!.map((c) => <li key={c.href}><Link className="hover:text-brand" href={c.href}>{c.label}</Link></li>)}
-            <li><Link className="hover:text-brand" href="/calculadora">Calculadora solar</Link></li><li><Link className="hover:text-brand" href="/tienda">Tienda solar</Link></li></ul>
+            <li><Link className="hover:text-brand" href="/calculadora">Calculadora solar</Link></li>{!hide.includes('/tienda') && <li><Link className="hover:text-brand" href="/tienda">Tienda solar</Link></li>}</ul>
         </div>
         <div>
           <p className="mb-4 text-sm font-semibold text-white">Empresa</p>
-          <ul className="space-y-2 text-sm">{['/proyectos', '/servicios', '/marcas', '/financiamiento', '/nosotros', '/blog'].map((h) => { const n = NAV.find((x) => x.href === h)!; return <li key={h}><Link className="hover:text-brand" href={h}>{n.label}</Link></li>; })}
+          <ul className="space-y-2 text-sm">{['/proyectos', '/servicios', '/marcas', '/financiamiento', '/nosotros', '/blog'].filter((h) => !hide.includes(h)).map((h) => { const n = NAV.find((x) => x.href === h)!; return <li key={h}><Link className="hover:text-brand" href={h}>{n.label}</Link></li>; })}
             <li><Link className="hover:text-brand" href="/profesionales">Instaladores y distribuidores</Link></li></ul>
         </div>
         <div>

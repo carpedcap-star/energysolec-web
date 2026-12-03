@@ -7,6 +7,7 @@ import { ConsentAndAnalytics, PageViewBeacon } from '@/components/consent';
 import { PublicOnly } from '@/components/public-only';
 import { SITE } from '@/lib/site';
 import { getIdentity } from '@/lib/identity';
+import { hiddenNavPaths } from '@/lib/nav-visibility';
 import { getSiteSettings } from '@/lib/site-settings';
 import { SiteContactProvider } from '@/components/site-contact';
 import { ScrollReveal } from '@/components/scroll-reveal';
@@ -31,7 +32,7 @@ const BASE_METADATA: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const [identity, settings] = await Promise.all([getIdentity(), getSiteSettings()]);
+  const [identity, settings, hide] = await Promise.all([getIdentity(), getSiteSettings(), hiddenNavPaths()]);
   const c = settings.contact;
   const sameAs = Object.values(c.socials).filter(Boolean);
   const orgLd = {
@@ -53,9 +54,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <a href="#contenido" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded focus:bg-white focus:px-3 focus:py-2">Saltar al contenido</a>
         <SiteContactProvider value={{ whatsapp: c.whatsapp, whatsappDisplay: c.whatsappDisplay, email: c.email }}>
         <CartProvider>
-          <PublicOnly><Header logo={identity.urls.logo} logoDark={identity.urls.logoDark} /></PublicOnly>
+          <PublicOnly><Header logo={identity.urls.logo} logoDark={identity.urls.logoDark} hide={hide} /></PublicOnly>
           <main id="contenido">{children}</main>
-          <PublicOnly><Footer logoDark={identity.urls.logoDark} contact={c} /><WhatsAppFab /></PublicOnly>
+          <PublicOnly><Footer logoDark={identity.urls.logoDark} contact={c} hide={hide} /><WhatsAppFab /></PublicOnly>
         </CartProvider>
         </SiteContactProvider>
         <ScrollReveal />

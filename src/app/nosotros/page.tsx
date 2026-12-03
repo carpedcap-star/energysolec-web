@@ -4,6 +4,7 @@ import { getBlock } from '@/lib/content';
 import { PageHero } from '@/components/page-hero';
 import { IconArrow, IconBattery, IconBolt, IconBuilding, IconChart, IconFactory, IconHome, IconLeaf, IconPanel, IconShield, IconSun } from '@/components/icons';
 import { COMPANY_PILLARS, EPC_STEPS } from '@/content/landings';
+import { hiddenNavPaths } from '@/lib/nav-visibility';
 
 export const revalidate = 300;
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,7 +20,7 @@ const SEGMENTS = [
 ];
 
 export default async function Page() {
-  const b = await getBlock('nosotros', 'main');
+  const [b, hide] = await Promise.all([getBlock('nosotros', 'main'), hiddenNavPaths()]);
   const img = b.image('image');
   const sections: [string, string][] = [['Misión', b.text('mission')], ['Visión', b.text('vision')]];
   const history = b.text('history');
@@ -44,7 +45,7 @@ export default async function Page() {
           </ul>
         }
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap"><Link href="/contacto" className="btn-primary justify-center">Hablar con un ingeniero <IconArrow className="h-4 w-4" /></Link><Link href="/proyectos" className="btn-ghost-dark justify-center">Ver proyectos</Link></div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap"><Link href="/contacto" className="btn-primary justify-center">Hablar con un ingeniero <IconArrow className="h-4 w-4" /></Link>{hide.includes('/proyectos') ? <Link href="/servicios" className="btn-ghost-dark justify-center">Ver servicios</Link> : <Link href="/proyectos" className="btn-ghost-dark justify-center">Ver proyectos</Link>}</div>
       </PageHero>
 
       <section className="py-16 lg:py-24">
@@ -57,18 +58,19 @@ export default async function Page() {
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {COMPANY_PILLARS.map((p, i) => {
               const Icon = ICONS[p.icon];
+              const href = p.href && !hide.includes(p.href) ? p.href : undefined;
               const body = (
                 <>
                   <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-dark text-brand"><Icon className="h-6 w-6" /></span>
                   <h3 className="font-display mt-5 text-xl font-bold [overflow-wrap:anywhere]">{p.title}</h3>
                   <p className="mt-3 text-[15px] leading-relaxed text-muted">{p.text}</p>
-                  {p.href && <span className="mt-auto inline-flex items-center gap-2 pt-5 text-[15px] font-semibold">Conocer más <IconArrow className="h-4 w-4 transition group-hover:translate-x-1" /></span>}
+                  {href && <span className="mt-auto inline-flex items-center gap-2 pt-5 text-[15px] font-semibold">Conocer más <IconArrow className="h-4 w-4 transition group-hover:translate-x-1" /></span>}
                 </>
               );
               const cls = 'group flex h-full min-w-0 flex-col rounded-3xl border border-line bg-white p-7 transition hover:-translate-y-1 hover:shadow-xl';
               return (
                 <div key={p.title} data-reveal data-reveal-delay={String((i % 3) * 0.06)} className="min-w-0">
-                  {p.href ? <Link href={p.href} className={cls}>{body}</Link> : <div className={cls}>{body}</div>}
+                  {href ? <Link href={href} className={cls}>{body}</Link> : <div className={cls}>{body}</div>}
                 </div>
               );
             })}
