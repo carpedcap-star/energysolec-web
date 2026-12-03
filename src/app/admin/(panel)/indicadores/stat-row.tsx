@@ -22,7 +22,7 @@ export function StatRow({ stat }: { stat: Stat }) {
       <input type="hidden" name="id" value={stat.id} /><input type="hidden" name="sort" value={stat.sort} />
       <div className="min-w-0"><label htmlFor={`${id}-l`} className="text-xs text-muted">Indicador</label><input id={`${id}-l`} name="label" defaultValue={stat.label} className="input mt-1" /></div>
       <div className="min-w-0"><label htmlFor={`${id}-v`} className="text-xs text-muted">Valor</label><input id={`${id}-v`} name="value" inputMode="decimal" defaultValue={String(stat.value)} className="input mt-1" /></div>
-      <div className="min-w-0"><label htmlFor={`${id}-u`} className="text-xs text-muted">Unidad</label><input id={`${id}-u`} name="unit" defaultValue={stat.unit ?? ''} className="input mt-1" /></div>
+      <div className="min-w-0"><label htmlFor={`${id}-u`} className="text-xs text-muted">Unidad</label><input id={`${id}-u`} name="unit" defaultValue={stat.unit ?? ''} placeholder="MWp, MWh, t CO₂…" className="input mt-1" /></div>
       <div className="min-w-0"><label htmlFor={`${id}-s`} className="text-xs text-muted">Fuente del dato</label><input id={`${id}-s`} name="source_note" defaultValue={stat.source_note} className="input mt-1" /></div>
       <label className="flex items-center gap-2 pb-3 text-sm"><input type="checkbox" name="verified" defaultChecked={stat.verified} /> Verificado</label>
       <button className="btn-dark !py-2" disabled={pending}>{pending ? 'Guardando…' : 'Guardar'}</button>

@@ -7,7 +7,7 @@ import { availableCalcImages } from '@/lib/calculator-images';
 
 export const metadata: Metadata = {
   title: 'Calculadora solar Ecuador',
-  description: 'Calcula la potencia solar, inversión, ahorro, retorno, VAN y TIR de tu sistema fotovoltaico con datos de irradiación de tu provincia y tu tarifa eléctrica.',
+  description: 'Obtén tu propuesta solar personalizada: potencia del sistema, inversión estimada, ahorro mensual y tiempo de recuperación de tu inversión, en solo unos minutos.',
   alternates: { canonical: '/calculadora' },
 };
 export const dynamic = 'force-dynamic';
@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <div className="mx-auto mb-10 max-w-3xl text-center">
           <p className="eyebrow">Calculadora solar inteligente</p>
           <h1 className="font-display mt-3 text-4xl font-extrabold sm:text-5xl">Descubre cuánto puedes ahorrar</h1>
-          <p className="mt-4 text-muted">Irradiación de tu ubicación, tu consumo y tu tarifa. Sube tu planilla y compara tres alternativas: conectada a la red, híbrida con baterías y aislada, con todos los supuestos visibles.</p>
+          <p className="mt-4 text-muted">Descubre cuánto puedes ahorrar con energía solar. Obtén una propuesta personalizada con la inversión estimada, el ahorro mensual y el tiempo de recuperación de tu inversión, en solo unos minutos.</p>
         </div>
         <CalculatorWizard distributors={DISTRIBUTORS.map(({ code, name }) => ({ code, name }))} coverage={COVERAGE} tariffChoices={TARIFF_CHOICES} initialSegment={seg} initialObjective={q.objetivo} billUpload={billAiEnabled()} images={availableCalcImages()} />
       </div>
