@@ -58,7 +58,7 @@ const segmentExtras = (slug: 'residencial' | 'comercial' | 'industrial'): BlockD
   const s = SEGMENTS.find((x) => x.slug === slug)!;
   return [
     {
-      page: `soluciones-${slug}`, slot: 'faq', group: 'Soluciones', label: `Soluciones · ${s.name} · Preguntas frecuentes`, path: `/soluciones/${slug}#preguntas`,
+      page: `soluciones-${slug}`, slot: 'faq', group: 'Soluciones', label: `Soluciones · ${s.name} · Preguntas frecuentes`, path: `/soluciones/${slug}`,
       description: 'Preguntas y respuestas al final de la página (también se publican como datos estructurados FAQ para buscadores).',
       fields: [{ key: 'items', label: 'Preguntas', type: 'items', minItems: 2, maxItems: 12, itemLabel: 'Pregunta', fields: [ta('title', 'Pregunta', 140), ta('text', 'Respuesta', 600)], hint: NO_CLAIMS }],
       fallback: { items: FAQ[slug] },
@@ -134,8 +134,8 @@ export const BLOCKS: BlockDef[] = [
   segmentBlock('residencial'), segmentBlock('comercial'), segmentBlock('industrial'),
   ...segmentExtras('residencial'), ...segmentExtras('comercial'), ...segmentExtras('industrial'),
   {
-    page: 'nosotros', slot: 'main', group: 'Empresa', label: 'Nosotros', path: '/nosotros', publicPlaceholder: true,
-    description: 'Mientras sea provisional, la página lo indica con una etiqueta visible. Desmarca «Provisional» solo con información oficial.',
+    page: 'nosotros', slot: 'main', group: 'Empresa', label: 'Nosotros', path: '/nosotros',
+    description: 'Encabezado de la página y secciones opcionales (historia, misión, visión, valores y foto), que se muestran solo cuando tienen texto. Usa únicamente información oficial de la empresa.',
     fields: [
       t('title', 'Título', 90),
       ta('lead', 'Introducción', 320),
@@ -147,8 +147,8 @@ export const BLOCKS: BlockDef[] = [
       t('imageAlt', 'Descripción de la foto', 140, { required: false }),
     ],
     fallback: {
-      title: 'Energy Solutions Ecuador S.A.S.',
-      lead: 'Empresa ecuatoriana especializada en soluciones energéticas, ingeniería eléctrica y sistemas solares fotovoltaicos.',
+      title: 'Ingeniería energética para hogares, empresas e industrias',
+      lead: 'Energy Solutions Ecuador S.A.S. es una empresa ecuatoriana especializada en soluciones energéticas: diseñamos, construimos y mantenemos sistemas solares fotovoltaicos, almacenamiento en baterías e infraestructura eléctrica en todo el Ecuador.',
       history: '', mission: '', vision: '', values: [], image: null, imageAlt: '',
     },
   },

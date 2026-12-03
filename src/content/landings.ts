@@ -120,3 +120,19 @@ export const FAQ: Record<'residencial' | 'comercial' | 'industrial', Faq[]> = {
     { title: '¿Qué es un sistema BESS?', text: 'Un sistema de almacenamiento en baterías a escala industrial, usado para gestión de demanda, respaldo de procesos y estabilidad de la red interna.' },
   ],
 };
+
+// ---------------------------------------------------------------- Nosotros
+// Presentación corporativa: solo capacidades que la empresa ofrece en sus soluciones y servicios publicados.
+// Sin años, cifras, certificaciones ni alianzas (las alianzas se acreditan en /marcas con su respaldo).
+
+export const COMPANY_PILLARS: (Feature & { icon: 'chart' | 'home' | 'factory' | 'battery' | 'bolt' | 'shield' | 'panel' | 'sun' | 'leaf'; href?: string })[] = [
+  { icon: 'chart', title: 'Ingeniería energética especializada', text: 'Diseño fotovoltaico, estudios eléctricos, calidad de energía y auditorías energéticas para decidir con datos antes de invertir.' },
+  { icon: 'home', title: 'Soluciones residenciales, comerciales e industriales', text: 'Sistemas dimensionados para cada escala: del hogar que quiere respaldo a la planta que necesita reducir su costo energético.', href: '/soluciones/residencial' },
+  { icon: 'factory', title: 'Proyectos EPC llave en mano', text: 'Ingeniería, procura y construcción bajo una sola responsabilidad, desde la factibilidad hasta la puesta en marcha y la interconexión.', href: '/soluciones/industrial' },
+  { icon: 'battery', title: 'Respaldo y almacenamiento energético', text: 'Baterías de litio, sistemas híbridos y BESS industriales para mantener la operación durante los cortes y gestionar la demanda.' },
+  { icon: 'bolt', title: 'Infraestructura eléctrica', text: 'Ingeniería eléctrica, subestaciones e interconexión en media y alta tensión, con los estudios que requiere la distribuidora.' },
+  { icon: 'sun', title: 'Operación y mantenimiento', text: 'Mantenimiento preventivo y correctivo, limpieza de paneles, termografía, diagnóstico de fallas, monitoreo remoto y repotenciación.', href: '/servicios' },
+  { icon: 'panel', title: 'Tecnología y aliados estratégicos', text: 'Paneles, inversores, baterías, protecciones y estructuras de fabricantes seleccionados para cada aplicación. Las alianzas se publican con su respaldo documental.', href: '/marcas' },
+  { icon: 'leaf', title: 'Cobertura nacional', text: 'Atendemos proyectos residenciales, comerciales e industriales en todo el Ecuador, con el recurso solar de cada ubicación.' },
+  { icon: 'shield', title: 'Calidad y servicio posventa', text: 'Instalaciones seguras, propuestas con sus supuestos a la vista y acompañamiento después de la puesta en marcha: monitoreo, mantenimiento y capacitación.' },
+];

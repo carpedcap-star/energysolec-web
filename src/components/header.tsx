@@ -10,7 +10,7 @@ import { IconCart, IconClose, IconMenu, IconWhatsapp } from './icons';
 import { SITE, waLink } from '@/lib/site';
 
 /** Páginas que empiezan con un encabezado oscuro (portada, PageHero y landings de Soluciones). */
-const DARK_HERO_PATHS = ['/', '/proyectos', '/servicios', '/marcas', '/tienda', '/contacto'];
+const DARK_HERO_PATHS = ['/', '/proyectos', '/servicios', '/marcas', '/tienda', '/contacto', '/nosotros', '/financiamiento', '/blog'];
 
 export function Header({ logo, logoDark }: { logo: string; logoDark: string }) {
   const path = usePathname();
