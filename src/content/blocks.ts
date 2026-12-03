@@ -78,8 +78,8 @@ export const BLOCKS: BlockDef[] = [
       t('button', 'Texto del botón', 30),
     ],
     fallback: {
-      kicker: 'Estudio solar en minutos', title: 'Tu factura, tu ubicación, tu ahorro real.',
-      bullets: ['Irradiación de tu provincia con PVGIS y NASA POWER', 'VAN, TIR, retorno y LCOE en tres escenarios', 'Supuestos visibles, sin promesas infladas'],
+      kicker: 'Propuesta solar en minutos', title: 'Tu consumo, tu sistema, tu ahorro.',
+      bullets: ['Potencia, paneles y superficie para cubrir tu consumo', 'Inversión, ahorro mensual y retorno simple estimados', 'Propuesta en PDF y asesoría personalizada por WhatsApp'],
       button: 'Calcular mi ahorro',
     },
   },
@@ -97,7 +97,7 @@ export const BLOCKS: BlockDef[] = [
     ],
     fallback: {
       eyebrow: 'Por qué Energy Solutions', title: 'Ingeniería que se traduce en rentabilidad.',
-      text: 'Dimensionamos cada sistema con datos de irradiación de tu ubicación, tu perfil de consumo y la estructura real de tu tarifa eléctrica. Te mostramos los supuestos, los riesgos y los escenarios antes de que inviertas.',
+      text: 'Dimensionamos cada sistema según tu consumo real, la estructura de tu tarifa eléctrica y el espacio disponible. Te mostramos la inversión, el ahorro y los supuestos con claridad antes de que inviertas.',
       items: [
         { title: 'Ahorro medible', text: 'Análisis por componentes de tu factura: energía, demanda y cargos fijos.' },
         { title: 'Continuidad operativa', text: 'Baterías y BESS para enfrentar cortes y racionamientos.' },
@@ -109,7 +109,7 @@ export const BLOCKS: BlockDef[] = [
   {
     page: 'home', slot: 'cta', group: 'Página de inicio', label: 'Inicio · Llamado final', path: '/',
     fields: [ta('title', 'Título', 90), ta('text', 'Texto', 220)],
-    fallback: { title: '¿Cuánto puedes ahorrar con energía solar?', text: 'Obtén un estudio de prefactibilidad con potencia recomendada, inversión, retorno y flujo de caja a 25 años.' },
+    fallback: { title: '¿Cuánto puedes ahorrar con energía solar?', text: 'Recibe tu propuesta solar con la potencia recomendada, la inversión, el ahorro estimado y el retorno simple, lista en PDF.' },
   },
   segmentBlock('residencial'), segmentBlock('comercial'), segmentBlock('industrial'),
   {

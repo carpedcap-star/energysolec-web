@@ -1,3 +1,4 @@
+import type React from 'react';
 import Link from 'next/link';
 import { getStore } from '@/lib/data/store';
 import { SEGMENTS } from '@/content/segments';
@@ -34,23 +35,27 @@ export default async function Home() {
             <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-brand-dark to-transparent" />
           </div>
         ) : <HeroBackdrop />}
-        <div className="container-site relative grid min-h-[92vh] content-center gap-10 pb-16 pt-32 lg:grid-cols-[1.25fr_1fr] lg:items-end">
+        <HeroSparks />
+        <div className="container-site relative grid content-center gap-10 pb-14 pt-28 sm:min-h-[min(92vh,880px)] sm:pb-16 sm:pt-32 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.85fr)] lg:items-center xl:gap-16">
           <div className="reveal min-w-0">
             <p className="eyebrow !text-brand">{hero.text('eyebrow')}</p>
             <h1 className="font-display mt-5 [overflow-wrap:anywhere] text-[clamp(1.65rem,8.4vw,2.6rem)] font-extrabold leading-[1.02] sm:text-6xl lg:text-[clamp(2.6rem,4.6vw,3.9rem)]">
               {hero.text('title')} <span className="text-brand">{hero.text('highlight')}</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg leading-relaxed text-white/75">{hero.text('lead')}</p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <Link href="/calculadora" className="btn-primary">Descubre cuánto puedes ahorrar <IconArrow className="h-4 w-4" /></Link>
-              <Link href="#soluciones" className="btn-ghost-dark">Explora nuestras soluciones</Link>
-              <Link href="/contacto?tema=asesoria" className="btn-ghost-dark">Solicita una asesoría</Link>
+            <div className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <Link href="/calculadora" className="btn-primary justify-center">Descubre cuánto puedes ahorrar <IconArrow className="h-4 w-4" /></Link>
+              <Link href="#soluciones" className="btn-ghost-dark justify-center">Explora nuestras soluciones</Link>
             </div>
+            <p className="mt-5 text-sm text-white/65">
+              ¿Prefieres hablar con un especialista?{' '}
+              <Link href="/contacto?tema=asesoria" className="inline-flex items-center gap-1 font-semibold text-white underline decoration-brand decoration-2 underline-offset-4 hover:text-brand">Solicita una asesoría <IconArrow className="h-3.5 w-3.5" /></Link>
+            </p>
           </div>
-          <div className="reveal hidden rounded-3xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur lg:block" style={{ animationDelay: '.15s' }}>
-            <p className="text-sm text-white/60">{calc.text('kicker')}</p>
-            <p className="font-display mt-2 text-2xl font-bold">{calc.text('title')}</p>
-            <ul className="mt-5 space-y-3 text-sm text-white/75">
+          <div className="reveal hidden min-w-0 rounded-3xl border border-white/15 bg-brand-dark/85 p-7 shadow-2xl shadow-black/30 md:block lg:max-w-md lg:justify-self-end" style={{ animationDelay: '.15s' }}>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">{calc.text('kicker')}</p>
+            <p className="font-display mt-3 text-2xl font-bold leading-tight [overflow-wrap:anywhere]">{calc.text('title')}</p>
+            <ul className="mt-6 space-y-3.5 text-sm leading-snug text-white/80">
               {calc.list('bullets').map((b, i) => { const Icon = CALC_ICONS[i % CALC_ICONS.length]; return <li key={i} className="flex gap-3"><Icon className="h-5 w-5 shrink-0 text-brand" /> {b}</li>; })}
             </ul>
             <Link href="/calculadora" className="btn-primary mt-6 w-full">{calc.text('button')}</Link>
@@ -61,7 +66,8 @@ export default async function Home() {
       {/* CONTADOR — solo indicadores verificados por Gerencia */}
       {verified.length > 0 && (
         <section className="border-b border-line bg-white">
-          <div className="container-site grid grid-cols-2 gap-y-8 py-12 md:grid-cols-4 lg:grid-cols-7">
+          {/* Columnas iguales en todo el ancho: tantas como indicadores (hasta 7) desde 1280 px; 2, 3 o 4 por fila en móvil y tableta. */}
+          <div className="container-site grid grid-cols-2 gap-x-6 gap-y-10 py-12 sm:grid-cols-3 md:grid-cols-4 xl:[grid-template-columns:repeat(var(--stats),minmax(0,1fr))]" style={{ '--stats': Math.min(verified.length, 7) } as React.CSSProperties}>
             {verified.map((s) => <StatCounter key={s.id} value={s.value} unit={s.unit} label={s.label} />)}
           </div>
         </section>
@@ -156,6 +162,28 @@ export default async function Home() {
         </div>
       </section>
     </>
+  );
+}
+
+/**
+ * Destellos eléctricos sutiles (amarillo corporativo y azul eléctrico) sobre el fondo de paneles: cada uno aparece un
+ * instante, alternando un color cada 10 s (dentro del rango pedido de 8 a 12 s). Solo opacidad y transformaciones (sin repintar la página);
+ * se desactivan con prefers-reduced-motion (globals.css).
+ */
+function HeroSparks() {
+  // Dos eventos alternos (amarillo y azul): ciclo de 20 s cada uno, desfasados 10 s → un destello cada 10 s.
+  // Los retrasos negativos hacen que el primero aparezca ~2 s después de cargar la página.
+  const Y = 'rgba(253,201,19,.55)', B = 'rgba(0,174,239,.5)';
+  const sparks: { cls: string; style: React.CSSProperties }[] = [
+    { cls: 'hero-spark hero-glow', style: { left: '64%', top: '60%', '--c': Y, '--delay': '-15.6s' } as React.CSSProperties },
+    { cls: 'hero-spark hero-streak', style: { left: '52%', top: '70%', '--c': Y, '--delay': '-15.4s' } as React.CSSProperties },
+    { cls: 'hero-spark hero-glow', style: { left: '22%', top: '78%', '--c': B, '--delay': '-5.6s' } as React.CSSProperties },
+    { cls: 'hero-spark hero-streak', style: { left: '8%', top: '86%', '--c': B, '--delay': '-5.4s' } as React.CSSProperties },
+  ];
+  return (
+    <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+      {sparks.map((s, i) => <span key={i} className={s.cls} style={s.style} />)}
+    </div>
   );
 }
 
