@@ -45,6 +45,8 @@ export const TechnicalParams = z.object({
   resourceSelection: z.enum(['mediana', 'minimo']).default('mediana'),
   /** Usar el terreno solo después de cubiertas y losas (criterio de Gerencia). */
   groundLast: z.boolean().default(true),
+  /** Horas solares pico del dimensionamiento comercial (criterio de Gerencia, sin pérdidas ni PR): kWp = kWh/mes ÷ (HSP × 30). */
+  commercialPsh: z.number().min(1).max(8).default(4.5),
   socMinReserve: z.number().min(0).max(0.5).default(0.1),
   hybridBackupHours: z.number().min(1).max(72).default(8),
   offGridAutonomyHours: z.number().min(12).max(168).default(48),
@@ -157,6 +159,7 @@ export const DEFAULT_PARAMS: CalcParams = {
     mountingM2PerKwp: { techo_metalico: 6, techo_inclinado: 6, losa: 12, terreno: 12 },
     resourceSelection: 'mediana',
     groundLast: true,
+    commercialPsh: 4.5,
     socMinReserve: 0.1,
     hybridBackupHours: 8,
     offGridAutonomyHours: 48,

@@ -60,7 +60,9 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 
 export type CommercialEstimate = {
   monthlyKwh: number; annualKwh: number; currentMonthlyUsd: number; billSource: string;
-  yieldKwhPerKwp: number; requiredKwp: number; moduleWp: number; modules: number; kwp: number; generationKwh: number;
+  /** Referencia técnica complementaria (PVGIS / NASA POWER): no interviene en el dimensionamiento comercial. */
+  yieldKwhPerKwp: number;
+  psh: number; requiredKwp: number; moduleWp: number; modules: number; kwp: number; generationMonthlyKwh: number; generationKwh: number;
   areaRequiredM2: number; areaAvailableM2: number | null; areaAdditionalM2: number;
   onGrid: { investmentUsd: number; years: number | null };
   hybrid: { kwh: number; investmentUsd: number; years: number | null }[];
@@ -69,8 +71,7 @@ export type CommercialEstimate = {
 export const HYBRID_BATTERY_OPTIONS = [5, 10, 15, 20] as const;
 
 /**
- * Fórmulas comerciales: consumo anual = promedio mensual × 12; kWp requeridos = consumo anual ÷ producción anual de
- * referencia por kWp (fuentes de la ubicación, sin pérdidas); paneles = ⌈kWp ÷ potencia del panel⌉; inversión = kWp
+ * Fórmulas comerciales: kWp requeridos = consumo mensual promedio ÷ (HSP × 30); paneles = ⌈kWp ÷ potencia del panel⌉; inversión = kWp
  * instalados × precio del tramo (y baterías en el híbrido) con los ajustes e IVA configurados. Años de factura =
  * inversión ÷ (factura mensual promedio × 12).
  */
@@ -81,8 +82,11 @@ export function commercialEstimate(o: {
   const t = o.p.technical;
   const annualKwh = o.monthlyKwh.reduce((a, b) => a + b, 0);
   const yieldRef = o.yieldPreLossPerKwp.reduce((a, b) => a + b, 0);
+  // Criterio comercial de Gerencia: HSP directas (4,5 por defecto) × 30 días, sin pérdidas, temperatura ni PR.
+  const perKwpMonth = t.commercialPsh * 30;
+  const monthlyAvg = annualKwh / 12;
   const moduleKw = t.moduleWp / 1000;
-  const requiredKwp = annualKwh / yieldRef;
+  const requiredKwp = monthlyAvg / perKwpMonth;
   const modules = Math.max(1, Math.ceil(requiredKwp / moduleKw - 1e-9));
   const kwp = round(modules * moduleKw, 2);
   const panelArea = t.moduleLengthM * t.moduleWidthM;
@@ -107,7 +111,7 @@ export function commercialEstimate(o: {
   const onInv = r2(capex(o.p, kwp, 0, 1, { system: 'onGrid', mountingKwp: mounting }).total);
   return {
     monthlyKwh: round(annualKwh / 12, 0), annualKwh: round(annualKwh, 0), currentMonthlyUsd: r2(cur), billSource: o.billSource,
-    yieldKwhPerKwp: round(yieldRef, 0), requiredKwp: round(requiredKwp, 2), moduleWp: t.moduleWp, modules, kwp, generationKwh: round(kwp * yieldRef, 0),
+    yieldKwhPerKwp: round(yieldRef, 0), requiredKwp: round(requiredKwp, 2), psh: t.commercialPsh, moduleWp: t.moduleWp, modules, kwp, generationMonthlyKwh: round(kwp * perKwpMonth, 0), generationKwh: round(kwp * perKwpMonth * 12, 0),
     areaRequiredM2: Math.ceil(required), areaAvailableM2: known ? ordered.reduce((a, s) => a + (s.areaM2 ?? 0), 0) : null, areaAdditionalM2: known ? Math.ceil(additional) : 0,
     onGrid: { investmentUsd: onInv, years: years(onInv) },
     hybrid: HYBRID_BATTERY_OPTIONS.map((kwh) => { const inv = r2(capex(o.p, kwp, kwh, 1, { system: 'hybrid', mountingKwp: mounting }).total); return { kwh, investmentUsd: inv, years: years(inv) }; }),

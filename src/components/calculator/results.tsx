@@ -81,7 +81,7 @@ export function StudyResults({ r, code, token, clientName }: { r: StudyResult; c
             <Fig k="Sistema solar" v={fmtKwp(c.kwp)} />
             <Fig k={`Paneles de ${c.moduleWp} W`} v={String(c.modules)} />
             <Fig k="Superficie requerida" v={`${fmtNum(c.areaRequiredM2, 0)} m²`} />
-            <Fig k="Generación estimada" v={`${fmtKwh(c.generationKwh)}/año`} />
+            <Fig k="Generación comercial estimada" v={`${fmtKwh(c.generationKwh)}/año`} />
           </dl>
           {selYears != null && (
             <div className="mt-6 rounded-2xl bg-white/10 p-5">

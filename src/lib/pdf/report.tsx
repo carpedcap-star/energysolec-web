@@ -171,7 +171,7 @@ function StudyDoc({ study, contact, company }: { study: Study; contact: ReportCo
           <View style={[s.row, { marginBottom: 6 }]}>
             <Kpi v={fmtKwp(c.kwp)} l={`${c.modules} paneles de ${c.moduleWp} W`} />
             <Kpi v={`${fmtNum(c.areaRequiredM2, 0)} m²`} l="Superficie requerida" />
-            <Kpi v={`${fmtNum(c.generationKwh, 0)} kWh`} l="Generación estimada al año" />
+            <Kpi v={`${fmtNum(c.generationKwh, 0)} kWh`} l={`Generación comercial estimada al año (${fmtNum(c.generationMonthlyKwh ?? c.generationKwh / 12, 0)} kWh/mes)`} />
           </View>
           {c.areaAvailableM2 != null && c.areaAdditionalM2 > 0 && (
             <Text style={s.warn}>Superficie disponible {fmtNum(c.areaAvailableM2, 0)} m²; superficie adicional necesaria {fmtNum(c.areaAdditionalM2, 0)} m². La distribución definitiva la define el asesor técnico.</Text>
@@ -186,7 +186,7 @@ function StudyDoc({ study, contact, company }: { study: Study; contact: ReportCo
           </View>
           <Text style={s.note}>«Equivale a» = inversión ÷ (factura mensual promedio × 12): años de factura que equivalen al valor del sistema. No es un retorno financiero ni una garantía de recuperación de la inversión.</Text>
           <View style={{ marginTop: 18, padding: 12, backgroundColor: '#f6f5f2' }}>
-            <Text>Estimación comercial preliminar, sujeta a validación técnica y condiciones de la distribuidora. La generación solar puede compensar el consumo energético, pero pueden permanecer cargos no energéticos en la factura. Producción de referencia de tu ubicación: {fmtNum(c.yieldKwhPerKwp, 0)} kWh por kWp al año ({pdfSafe(r.resource.source)}), sin ajustes por pérdidas.</Text>
+            <Text>Estimación comercial preliminar, sujeta a validación técnica y condiciones de la distribuidora. La generación solar puede compensar el consumo energético, pero pueden permanecer cargos no energéticos en la factura. Generación comercial estimada con {fmtNum(c.psh ?? 4.5, 1)} horas solares pico × 30 días, sin ajustes por pérdidas: no es una producción garantizada. Referencia técnica complementaria de tu ubicación: {fmtNum(c.yieldKwhPerKwp, 0)} kWh por kWp al año ({pdfSafe(r.resource.source)}).</Text>
           </View>
           <View style={{ marginTop: 18, padding: 14, backgroundColor: G, color: '#fff' }}>
             <Text style={[s.h3, { color: Y }]}>Siguiente paso: habla con un asesor especializado</Text>

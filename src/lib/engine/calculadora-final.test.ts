@@ -247,20 +247,39 @@ describe('estimación comercial pública (orden definitiva)', () => {
     const { commercialEstimate } = await import('./study');
     return commercialEstimate({ monthlyKwh: Array(12).fill(o.kwh), yieldPreLossPerKwp: DAYS_IN_MONTH.map((d) => (1300 * d) / 365), currentMonthlyUsd: o.usd, billSource: 'planilla', surfaces: o.surfaces ?? [], p: PC });
   };
-  it('100 % del consumo anual sin pérdidas; paneles hacia arriba; precio del tramo; años de factura', async () => {
+  it('criterio comercial: kWp = kWh/mes ÷ (4,5 HSP × 30); paneles hacia arriba; precio del tramo; años de factura', async () => {
     const c = await est({ kwh: 900, usd: 200 });
-    expect(c.annualKwh).toBe(10800);
-    expect(c.requiredKwp).toBeCloseTo(10800 / 1300, 2);              // 8,31 kWp
-    expect(c.modules).toBe(Math.ceil(10800 / 1300 / 0.73));           // 12 paneles
-    expect(c.kwp).toBeCloseTo(12 * 0.73, 6);                          // 8,76 kWp
-    expect(c.generationKwh).toBe(Math.round(8.76 * 1300));
-    expect(c.onGrid.investmentUsd).toBeCloseTo(8.76 * 950, 2);        // tramo hasta 10 kWp, IVA 0 %, sin recargos
-    expect(c.onGrid.years).toBeCloseTo((8.76 * 950) / 2400, 2);
+    expect(c.psh).toBe(4.5);
+    expect(c.requiredKwp).toBeCloseTo(900 / 135, 2);                  // 6,67 kWp
+    expect(c.modules).toBe(Math.ceil(900 / 135 / 0.73));              // 10 paneles
+    expect(c.kwp).toBeCloseTo(10 * 0.73, 6);                          // 7,30 kWp
+    expect(c.generationMonthlyKwh).toBe(Math.round(7.3 * 135));
+    expect(c.generationKwh).toBe(Math.round(7.3 * 135 * 12));
+    expect(c.onGrid.investmentUsd).toBeCloseTo(7.3 * 950, 2);         // tramo hasta 10 kWp, IVA 0 %, sin recargos
+    expect(c.onGrid.years).toBeCloseTo((7.3 * 950) / 2400, 2);
+  });
+  it('casos de validación de Gerencia (4,5 HSP, 30 días, panel de 730 W)', async () => {
+    for (const [kwh, paneles, kwp] of [[1000, 11, 8.03], [10000, 102, 74.46], [100000, 1015, 740.95]] as const) {
+      const c = await est({ kwh, usd: 200 });
+      expect(c.modules).toBe(paneles);
+      expect(c.kwp).toBe(kwp);
+      expect(c.generationMonthlyKwh).toBe(Math.round(kwp * 135));
+      expect(c.generationKwh).toBe(Math.round(kwp * 135 * 12));
+    }
+  });
+  it('las HSP son editables y PVGIS/NASA no cambian el dimensionamiento comercial', async () => {
+    const { commercialEstimate } = await import('./study');
+    const base = { monthlyKwh: Array(12).fill(1000), currentMonthlyUsd: 200, billSource: 'planilla', surfaces: [] };
+    const a = commercialEstimate({ ...base, yieldPreLossPerKwp: DAYS_IN_MONTH.map((d) => (1100 * d) / 365), p: PC });
+    const b = commercialEstimate({ ...base, yieldPreLossPerKwp: DAYS_IN_MONTH.map((d) => (1600 * d) / 365), p: PC });
+    expect(a.modules).toBe(b.modules);
+    const p5 = CalcParams.parse({ ...PC, technical: { ...PC.technical, commercialPsh: 5 } });
+    expect(commercialEstimate({ ...base, yieldPreLossPerKwp: DAYS_IN_MONTH.map(() => 100), p: p5 }).modules).toBe(Math.ceil(1000 / 150 / 0.73));
   });
   it('híbrido: mismo sistema solar + baterías al precio configurado', async () => {
     const c = await est({ kwh: 900, usd: 200 });
     expect(c.hybrid.map((h) => h.kwh)).toEqual([5, 10, 15, 20]);
-    for (const h of c.hybrid) expect(h.investmentUsd).toBeCloseTo(8.76 * 950 + h.kwh * 380, 2);
+    for (const h of c.hybrid) expect(h.investmentUsd).toBeCloseTo(c.kwp * 950 + h.kwh * 380, 2);
   });
   it('superficies combinadas: no reduce la potencia; informa requerida, disponible y adicional', async () => {
     const all = await est({ kwh: 900, usd: 200 });

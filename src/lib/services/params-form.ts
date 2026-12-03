@@ -61,6 +61,7 @@ export const PARAM_SECTIONS: ParamSection[] = [
   {
     id: 'tecnicos', title: 'Diseño del sistema',
     fields: [
+      num('technical.commercialPsh', 'Horas solares pico comerciales (HSP)', 'h/día', 'Dimensionamiento comercial: kWp = consumo mensual ÷ (HSP × 30), sin pérdidas. PVGIS y NASA POWER quedan solo como referencia técnica.'),
       num('technical.moduleWp', 'Potencia del módulo de referencia', 'Wp', undefined, '1'),
       num('technical.moduleLengthM', 'Largo del módulo (ficha técnica)', 'm'),
       num('technical.moduleWidthM', 'Ancho del módulo (ficha técnica)', 'm'),

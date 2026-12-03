@@ -87,7 +87,7 @@ test.describe('sitio público', () => {
     await expect(page.getByText('Energy On Grid', { exact: true })).toBeVisible();
     await expect(page.getByText('Energy Hybrid', { exact: true })).toBeVisible();
     await expect(page.getByText(/Off Grid/)).toHaveCount(0);
-    for (const l of ['Sistema solar', 'Superficie requerida', 'Generación estimada'])
+    for (const l of ['Sistema solar', 'Superficie requerida', 'Generación comercial estimada'])
       await expect(page.getByText(l, { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/^Paneles de \d+ W$/).first()).toBeVisible();
     await expect(page.getByText(/Hoy pagas \$520 al mes/)).toBeVisible();
