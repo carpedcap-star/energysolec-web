@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { SEGMENTS } from './segments';
+import { FAQ } from './landings';
 
 /**
  * Registro de bloques de contenido editables (tabla `content_blocks`).
@@ -50,6 +51,25 @@ const segmentBlock = (slug: 'residencial' | 'comercial' | 'industrial'): BlockDe
       formText: slug === 'industrial' ? 'Comparte tu planilla, curva de carga o información del sitio. Nuestro equipo de ingeniería evaluará tu caso.' : 'Un asesor revisará tu caso y te contactará con una propuesta.',
     },
   };
+};
+
+/** Preguntas frecuentes y foto principal de cada landing de Soluciones (el resto del texto explicativo está en src/content/landings.ts). */
+const segmentExtras = (slug: 'residencial' | 'comercial' | 'industrial'): BlockDef[] => {
+  const s = SEGMENTS.find((x) => x.slug === slug)!;
+  return [
+    {
+      page: `soluciones-${slug}`, slot: 'faq', group: 'Soluciones', label: `Soluciones · ${s.name} · Preguntas frecuentes`, path: `/soluciones/${slug}#preguntas`,
+      description: 'Preguntas y respuestas al final de la página (también se publican como datos estructurados FAQ para buscadores).',
+      fields: [{ key: 'items', label: 'Preguntas', type: 'items', minItems: 2, maxItems: 12, itemLabel: 'Pregunta', fields: [ta('title', 'Pregunta', 140), ta('text', 'Respuesta', 600)], hint: NO_CLAIMS }],
+      fallback: { items: FAQ[slug] },
+    },
+    {
+      page: `soluciones-${slug}`, slot: 'media', group: 'Soluciones', label: `Soluciones · ${s.name} · Foto principal`, path: `/soluciones/${slug}`,
+      description: 'Foto real del encabezado (opcional). Sin ella se muestra la ilustración del sistema.',
+      fields: [{ key: 'image', label: 'Foto principal (opcional)', type: 'image', hint: 'Horizontal, de al menos 1600 px de ancho. Preferiblemente un proyecto propio.' }, t('imageAlt', 'Descripción de la foto', 140, { required: false })],
+      fallback: { image: null, imageAlt: '' },
+    },
+  ];
 };
 
 export const BLOCKS: BlockDef[] = [
@@ -112,6 +132,7 @@ export const BLOCKS: BlockDef[] = [
     fallback: { title: '¿Cuánto puedes ahorrar con energía solar?', text: 'Recibe tu propuesta solar con la potencia recomendada, la inversión, el ahorro estimado y el retorno simple, lista en PDF.' },
   },
   segmentBlock('residencial'), segmentBlock('comercial'), segmentBlock('industrial'),
+  ...segmentExtras('residencial'), ...segmentExtras('comercial'), ...segmentExtras('industrial'),
   {
     page: 'nosotros', slot: 'main', group: 'Empresa', label: 'Nosotros', path: '/nosotros', publicPlaceholder: true,
     description: 'Mientras sea provisional, la página lo indica con una etiqueta visible. Desmarca «Provisional» solo con información oficial.',

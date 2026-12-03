@@ -1,9 +1,8 @@
 'use client';
 import { useMemo, useState } from 'react';
-import Link from 'next/link';
 import type { Project } from '@/lib/data/types';
-import { fmtKwp } from '@/lib/format';
 import { EcuadorMap } from './ecuador-map';
+import { ProjectCard } from './project-card';
 
 export function ProjectsBrowser({ projects }: { projects: Project[] }) {
   const [seg, setSeg] = useState(''), [prov, setProv] = useState(''), [year, setYear] = useState(''), [type, setType] = useState(''), [tech, setTech] = useState(''), [cap, setCap] = useState('');
@@ -28,12 +27,7 @@ export function ProjectsBrowser({ projects }: { projects: Project[] }) {
       </div>
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
         <div className="grid gap-5 sm:grid-cols-2">
-          {list.map((p) => (
-            <Link key={p.id} href={`/proyectos/${p.slug}`} className="card group overflow-hidden">
-              <div className="aspect-[16/10] bg-brand-dark bg-cover bg-center" style={p.cover ? { backgroundImage: `url(${p.cover})` } : undefined} />
-              <div className="p-5"><p className="text-xs uppercase tracking-wider text-muted">{p.segment}{p.province ? ` · ${p.province}` : ''}</p><p className="font-display mt-1 text-lg font-bold">{p.title}</p>{p.capacity_kwp && <p className="mt-1 text-sm text-brand-accent">{fmtKwp(p.capacity_kwp)}</p>}</div>
-            </Link>
-          ))}
+          {list.map((p) => <ProjectCard key={p.id} p={p} />)}
           {!list.length && <p className="text-muted">Sin proyectos con esos filtros.</p>}
         </div>
         <div className="card self-start p-5 lg:sticky lg:top-24">

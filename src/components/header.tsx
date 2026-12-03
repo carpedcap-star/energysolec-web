@@ -9,12 +9,16 @@ import { useCart } from './cart';
 import { IconCart, IconClose, IconMenu, IconWhatsapp } from './icons';
 import { SITE, waLink } from '@/lib/site';
 
+/** Páginas que empiezan con un encabezado oscuro (portada, PageHero y landings de Soluciones). */
+const DARK_HERO_PATHS = ['/', '/proyectos', '/servicios', '/marcas', '/tienda', '/contacto'];
+
 export function Header({ logo, logoDark }: { logo: string; logoDark: string }) {
   const path = usePathname();
   const { count } = useCart();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const dark = path === '/' && !scrolled && !open;
+  // Encabezado transparente sobre los héroes oscuros (inicio y landings de Soluciones) hasta desplazarse.
+  const dark = (DARK_HERO_PATHS.includes(path) || path.startsWith('/soluciones/')) && !scrolled && !open;
   useEffect(() => { const f = () => setScrolled(window.scrollY > 24); f(); window.addEventListener('scroll', f, { passive: true }); return () => window.removeEventListener('scroll', f); }, []);
   useEffect(() => setOpen(false), [path]);
   const main = NAV.filter((n) => !['/', '/nosotros', '/blog', '/financiamiento'].includes(n.href));
@@ -23,18 +27,18 @@ export function Header({ logo, logoDark }: { logo: string; logoDark: string }) {
     <header className={`fixed inset-x-0 top-0 z-40 transition-colors ${dark ? 'bg-transparent' : 'border-b border-line bg-white/95 backdrop-blur'}`}>
       <div className="container-site flex h-[68px] items-center gap-4">
         <Link href="/" className="shrink-0" aria-label="Energy Solutions Ecuador — inicio">
-          <BrandLogo src={dark ? logoDark : logo} width={150} height={50} priority className="h-10 w-auto" />
+          <BrandLogo src={dark ? logoDark : logo} width={150} height={50} priority className="h-10 w-auto shrink-0" />
         </Link>
         <nav className="ml-2 hidden flex-1 items-center gap-0.5 xl:flex" aria-label="Principal">
           {main.map((n) => n.children ? (
             <div key={n.href} className="group relative">
-              <Link href={n.children[0].href} className={`whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium ${dark ? 'text-white/85 hover:text-white' : 'text-ink/80 hover:text-ink'}`}>{n.label}</Link>
+              <Link href={n.children[0].href} className={`whitespace-nowrap rounded-full px-2.5 py-2 text-[15px] font-medium ${dark ? 'text-white/85 hover:text-white' : 'text-ink/80 hover:text-ink'}`}>{n.label}</Link>
               <div className="invisible absolute left-0 top-full w-56 pt-2 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
                 <div className="card p-2 shadow-xl">{n.children.map((c) => <Link key={c.href} href={c.href} className="block rounded-lg px-3 py-2 text-sm hover:bg-surface">{c.label}</Link>)}</div>
               </div>
             </div>
           ) : (
-            <Link key={n.href} href={n.href} className={`whitespace-nowrap rounded-full px-2.5 py-2 text-sm font-medium ${path.startsWith(n.href) ? (dark ? 'text-white' : 'text-ink') : dark ? 'text-white/85 hover:text-white' : 'text-ink/80 hover:text-ink'}`}>{n.label}</Link>
+            <Link key={n.href} href={n.href} className={`whitespace-nowrap rounded-full px-2.5 py-2 text-[15px] font-medium ${path.startsWith(n.href) ? (dark ? 'text-white' : 'text-ink') : dark ? 'text-white/85 hover:text-white' : 'text-ink/80 hover:text-ink'}`}>{n.label}</Link>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">

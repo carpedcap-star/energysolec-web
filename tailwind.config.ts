@@ -17,7 +17,7 @@ export default {
         line: 'rgb(var(--line) / <alpha-value>)',
       },
       fontFamily: { sans: ['var(--font-sans)', 'system-ui', 'sans-serif'], display: ['var(--font-display)', 'system-ui', 'sans-serif'] },
-      maxWidth: { site: '1240px' },
+      maxWidth: { site: '1320px' },
     },
   },
   plugins: [],

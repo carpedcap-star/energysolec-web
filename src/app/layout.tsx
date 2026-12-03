@@ -9,6 +9,7 @@ import { SITE } from '@/lib/site';
 import { getIdentity } from '@/lib/identity';
 import { getSiteSettings } from '@/lib/site-settings';
 import { SiteContactProvider } from '@/components/site-contact';
+import { ScrollReveal } from '@/components/scroll-reveal';
 
 const abs = (u: string) => (u.startsWith('/') ? `${SITE.url}${u}` : u);
 
@@ -57,6 +58,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <PublicOnly><Footer logoDark={identity.urls.logoDark} contact={c} /><WhatsAppFab /></PublicOnly>
         </CartProvider>
         </SiteContactProvider>
+        <ScrollReveal />
         <PublicOnly><ConsentAndAnalytics ids={settings.integrations} /><PageViewBeacon /></PublicOnly>
       </body>
     </html>

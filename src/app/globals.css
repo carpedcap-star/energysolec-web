@@ -38,19 +38,67 @@ body { background: rgb(var(--surface)); color: rgb(var(--ink)); font-family: var
 /* Destellos eléctricos del fondo de la portada: cada elemento brilla ~1,5 s por ciclo de 20 s; solo opacity/transform. */
 .hero-spark { position: absolute; opacity: 0; will-change: opacity, transform; animation: var(--anim, spark-glow) var(--dur, 20s) ease-out var(--delay, 0s) infinite; }
 .hero-glow { width: clamp(140px, 18vw, 260px); aspect-ratio: 1; margin: calc(clamp(140px, 18vw, 260px) / -2) 0 0 calc(clamp(140px, 18vw, 260px) / -2); border-radius: 9999px; background: radial-gradient(circle, var(--c) 0%, transparent 65%); mix-blend-mode: screen; }
-.hero-streak { --anim: spark-streak; width: clamp(160px, 26vw, 380px); height: 2px; border-radius: 9999px; background: linear-gradient(90deg, transparent, var(--c), transparent); box-shadow: 0 0 12px var(--c); transform-origin: left center; }
+.hero-streak { --anim: spark-streak; width: clamp(180px, 28vw, 420px); height: 3px; border-radius: 9999px; background: linear-gradient(90deg, transparent, var(--c), transparent); box-shadow: 0 0 12px var(--c); transform-origin: left center; }
 @keyframes spark-glow {
-  0%, 88%, 100% { opacity: 0; transform: scale(.6); }
-  90% { opacity: 1; transform: scale(1); }
-  92% { opacity: .35; }
-  94% { opacity: .8; transform: scale(1.05); }
-  97% { opacity: 0; transform: scale(1.1); }
+  0%, 84%, 100% { opacity: 0; transform: scale(.5); }
+  87% { opacity: 1; transform: scale(1); }
+  89% { opacity: .4; }
+  91% { opacity: 1; transform: scale(1.08); }
+  93% { opacity: .55; }
+  97% { opacity: 0; transform: scale(1.2); }
 }
 @keyframes spark-streak {
-  0%, 86%, 100% { opacity: 0; transform: translateX(0) skewX(-35deg) scaleX(.2); }
-  89% { opacity: 1; transform: translateX(10%) skewX(-35deg) scaleX(1); }
-  91% { opacity: .4; }
-  93% { opacity: .9; }
-  96% { opacity: 0; transform: translateX(40%) skewX(-35deg) scaleX(.6); }
+  0%, 84%, 100% { opacity: 0; transform: translateX(0) skewX(-35deg) scaleX(.2); }
+  87% { opacity: 1; transform: translateX(10%) skewX(-35deg) scaleX(1); }
+  89% { opacity: .35; }
+  91% { opacity: 1; transform: translateX(25%) skewX(-35deg) scaleX(1); }
+  96% { opacity: 0; transform: translateX(45%) skewX(-35deg) scaleX(.6); }
 }
 @media (prefers-reduced-motion: reduce) { .hero-spark { display: none; } }
+
+/* Pulsos de luz sobre los paneles del hero: cruzan de izquierda a derecha en ~2,6 s y esperan; ciclo de 9 s. */
+.panel-pulse { animation: panel-sweep 9s cubic-bezier(.45,.05,.35,1) infinite; transform: translateX(0) skewX(-28deg); }
+@keyframes panel-sweep {
+  0% { transform: translateX(0) skewX(-28deg); opacity: 0; }
+  3% { opacity: 1; }
+  29% { opacity: 1; }
+  32%, 100% { transform: translateX(2100px) skewX(-28deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .panel-pulse { animation: none; opacity: 0; } }
+
+/* Aparición progresiva al desplazarse (components/scroll-reveal.tsx). Solo se oculta con JS activo: sin JS todo se ve. */
+html.js-reveal [data-reveal]:not([data-revealed]) { opacity: 0; transform: translateY(22px); }
+html.js-reveal [data-reveal] { transition: opacity .7s cubic-bezier(.2,.7,.2,1) var(--rd, 0s), transform .7s cubic-bezier(.2,.7,.2,1) var(--rd, 0s); }
+@media (prefers-reduced-motion: reduce) { html.js-reveal [data-reveal]:not([data-revealed]) { opacity: 1; transform: none; } }
+
+/* Flujo de energía (src/components/energy-flow.tsx) */
+.ef-label { fill: rgba(255,255,255,.85); font: 600 17px/1 var(--font-sans, system-ui), system-ui, sans-serif; }
+.ef-flow { animation: ef-dash 1.1s linear infinite; filter: drop-shadow(0 0 4px currentColor); }
+.ef-rev { animation-direction: reverse; }
+@keyframes ef-dash { to { stroke-dashoffset: -36; } }
+.ef-level { transform-box: fill-box; transform-origin: 50% 100%; }
+.ef-charge { animation: ef-charge 6s ease-in-out forwards; }
+.ef-discharge { animation: ef-discharge 6s ease-in-out forwards; }
+@keyframes ef-charge { from { transform: scaleY(.35); } to { transform: scaleY(.95); } }
+@keyframes ef-discharge { from { transform: scaleY(.9); } to { transform: scaleY(.4); } }
+.ef-sun { transform-box: fill-box; transform-origin: center; animation: ef-sun 4s ease-in-out infinite; }
+@keyframes ef-sun { 50% { transform: scale(1.12); opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { .ef-flow, .ef-sun { animation: none; } .ef-charge, .ef-discharge { animation: none; transform: scaleY(.7); } }
+
+/* Gráfico de autoconsumo: la línea se dibuja y la generación crece al revelarse */
+.sc-line { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.sc-solar { transform-box: fill-box; transform-origin: 50% 100%; }
+html.js-reveal .sc-chart:not([data-revealed]) .sc-line { stroke-dashoffset: 1; }
+html.js-reveal .sc-chart:not([data-revealed]) .sc-solar { transform: scaleY(0); }
+html.js-reveal .sc-chart .sc-line { transition: stroke-dashoffset 1.6s ease .3s; }
+html.js-reveal .sc-chart .sc-solar { transition: transform 1.2s cubic-bezier(.2,.7,.2,1) .9s; }
+@media (prefers-reduced-motion: reduce) { html.js-reveal .sc-chart .sc-line, html.js-reveal .sc-chart .sc-solar { transition: none; stroke-dashoffset: 0; transform: none; } }
+
+/* Baterías que se cargan (landing residencial) */
+.battery-fill { height: 30%; animation: battery-fill 5s ease-in-out infinite; }
+@keyframes battery-fill { 0%, 100% { height: 30%; } 50% { height: 92%; } }
+/* Línea del proceso EPC que se dibuja al revelarse */
+.epc-line { transform-origin: left center; transition: transform 1.4s cubic-bezier(.2,.7,.2,1) .2s; }
+html.js-reveal .epc-steps:not([data-revealed]) .epc-line { transform: scaleX(0); }
+@media (prefers-reduced-motion: reduce) { .battery-fill { animation: none; height: 70%; } .epc-line { transition: none; transform: none !important; } }
+@media (max-width: 640px) { .ef-label { font-size: 24px; } }

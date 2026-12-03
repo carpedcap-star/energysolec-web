@@ -1,6 +1,6 @@
 import { db, expect, expectNoOverflow, isMobile, staffLogin, tag, test } from './helpers';
 
-const PAGES = ['/', '/tienda', '/calculadora', '/proyectos', '/servicios', '/marcas', '/blog', '/nosotros', '/contacto', '/financiamiento', '/profesionales', '/cotizacion-industrial', '/privacidad'];
+const PAGES = ['/', '/tienda', '/calculadora', '/proyectos', '/servicios', '/marcas', '/blog', '/nosotros', '/contacto', '/financiamiento', '/profesionales', '/cotizacion-industrial', '/privacidad', '/soluciones/residencial', '/soluciones/comercial', '/soluciones/industrial'];
 
 test.describe('sitio público', () => {
   for (const path of PAGES) {
@@ -11,6 +11,24 @@ test.describe('sitio público', () => {
       await expectNoOverflow(page);
     });
   }
+
+  test('landings de soluciones: títulos, flujo de energía y preguntas frecuentes', async ({ page }) => {
+    await page.goto('/soluciones/residencial');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Tu hogar sigue funcionando');
+    // El flujo de energía cambia de escenario y explica el respaldo en un apagón.
+    await page.getByRole('tab', { name: 'Apagón' }).click();
+    await expect(page.getByRole('tab', { name: 'Apagón' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('En un apagón: tu casa sigue funcionando')).toBeVisible();
+    await expect(page.getByText(/Importante: el respaldo requiere un inversor híbrido/)).toBeVisible();
+    const ld = await page.locator('script[type="application/ld+json"]').allTextContents();
+    expect(ld.filter((t) => t.includes('"FAQPage"'))).toHaveLength(1);
+    await expect(page.getByRole('link', { name: 'Reducir mi factura' })).toHaveAttribute('href', /objetivo=reducir_factura/);
+    await page.goto('/soluciones/comercial');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Reduce tus costos operativos');
+    await page.goto('/soluciones/industrial');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Ingeniería energética a gran escala');
+    await expect(page.locator('main').getByRole('link', { name: /Solicitar estudio de factibilidad/ }).first()).toHaveAttribute('href', '/cotizacion-industrial');
+  });
 
   test('la calculadora entrega el estudio tras el registro', async ({ page }, info) => {
     await page.goto('/calculadora');

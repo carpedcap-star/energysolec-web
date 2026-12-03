@@ -14,8 +14,8 @@ export type SegmentContent = {
 export const SEGMENTS: SegmentContent[] = [
   {
     slug: 'residencial', name: 'Residencial', eyebrow: 'Energy Solutions Residencial',
-    title: 'Energía propia para tu hogar, con respaldo cuando más lo necesitas.',
-    lead: 'Sistemas solares, baterías y respaldo eléctrico diseñados para casas, departamentos y urbanizaciones en todo el Ecuador.',
+    title: 'Tu hogar sigue funcionando, incluso cuando la red eléctrica falla.',
+    lead: 'Paneles solares, baterías de litio y respaldo eléctrico diseñados para tu consumo, en casas, departamentos y urbanizaciones de todo el Ecuador.',
     audience: ['Casas', 'Departamentos', 'Urbanizaciones', 'Propiedades particulares'],
     goals: [
       { id: 'reducir_factura', title: 'Reducir mi factura', text: 'Sistema conectado a la red dimensionado a tu consumo diurno.' },
@@ -37,7 +37,7 @@ export const SEGMENTS: SegmentContent[] = [
   },
   {
     slug: 'comercial', name: 'Comercial', eyebrow: 'Energy Solutions Comercial',
-    title: 'Menos costo operativo, más competitividad para tu negocio.',
+    title: 'Reduce tus costos operativos y protege la continuidad de tu negocio.',
     lead: 'Autogeneración fotovoltaica, almacenamiento y gestión de demanda para hoteles, restaurantes, supermercados, edificios y centros comerciales.',
     audience: ['Hoteles', 'Restaurantes', 'Supermercados', 'Edificios corporativos', 'Centros comerciales', 'Oficinas'],
     solutions: [
@@ -55,7 +55,7 @@ export const SEGMENTS: SegmentContent[] = [
   },
   {
     slug: 'industrial', name: 'Industrial', eyebrow: 'Energy Solutions Industrial',
-    title: 'Ingeniería y construcción de centrales fotovoltaicas, del kilovatio al megavatio.',
+    title: 'Ingeniería energética a gran escala.',
     lead: 'Proyectos EPC sobre cubierta, en terreno y flotantes, sistemas BESS, subestaciones e interconexión en media y alta tensión para la industria ecuatoriana.',
     audience: ['Industrias', 'Empacadoras', 'Camaroneras', 'Agroindustrias', 'Fábricas', 'Plantas productivas', 'Inversionistas energéticos'],
     solutions: [
