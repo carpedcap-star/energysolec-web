@@ -3,6 +3,7 @@ import { getStore } from '@/lib/data/store';
 import { BRAND_ASSET_KINDS } from '@/lib/data/types';
 import { groupBrands } from '@/content/brand-groups';
 import { PageHero } from '@/components/page-hero';
+import { BrandLogoFit } from '@/components/brand-logo-fit';
 import { IconArrow, IconShield } from '@/components/icons';
 
 export const metadata = { title: 'Marcas y tecnología', description: 'Fabricantes y tecnologías de paneles, inversores, baterías, protecciones y estructuras que comercializa Energy Solutions Ecuador.', alternates: { canonical: '/marcas' } };
@@ -47,8 +48,8 @@ export default async function Page() {
               <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {g.brands.map((b, i) => (
                   <article key={b.id} id={b.slug} data-reveal data-reveal-delay={String((i % 4) * 0.06)} className={`flex scroll-mt-24 flex-col rounded-3xl border bg-white p-6 transition hover:-translate-y-1 hover:shadow-lg ${b.relationship_verified ? 'border-brand ring-1 ring-brand/40' : 'border-line'}`}>
-                    <div className="grid h-20 place-items-center rounded-2xl bg-surface px-4">
-                      {b.logo ? <img src={b.logo} alt={b.name} loading="lazy" className="max-h-12 w-auto max-w-full object-contain" /> : <span aria-hidden className="font-display grid h-12 w-12 place-items-center rounded-xl bg-brand-dark text-xl font-extrabold text-brand">{b.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()}</span>}
+                    <div className="relative grid aspect-[5/2] place-items-center rounded-2xl border border-line bg-white">
+                      {b.logo ? <BrandLogoFit src={b.logo} alt={b.name} inset="inset-[4%]" /> : <span aria-hidden className="font-display grid h-12 w-12 place-items-center rounded-xl bg-brand-dark text-xl font-extrabold text-brand">{b.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase()}</span>}
                     </div>
                     <h3 className="font-display mt-5 text-xl font-bold">{b.name}</h3>
                     {b.relationship_verified

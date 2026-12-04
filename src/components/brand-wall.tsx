@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Brand } from '@/lib/data/types';
 import { groupBrands } from '@/content/brand-groups';
+import { BrandLogoFit } from './brand-logo-fit';
 
 /**
  * Marcas agrupadas por aplicación, con su logo oficial (cargado en /admin/marcas) o su nombre si aún no tiene logo.
@@ -16,15 +17,16 @@ export function BrandWall({ brands, compact = false }: { brands: Brand[]; compac
             <h3 className={`font-display font-bold ${compact ? 'text-xs uppercase tracking-[0.16em] text-muted' : 'text-2xl'}`}>{g.title}</h3>
             {!compact && g.text && <p className="text-[15px] text-muted">{g.text}</p>}
           </div>
-          <ul className={compact ? 'flex flex-wrap gap-2.5' : 'mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5'}>
+          <ul className={`grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-2.5 lg:grid-cols-5 ${compact ? '' : 'mt-4'}`}>
             {g.brands.map((b) => (
               <li key={b.id} className="min-w-0">
-                <Link href={`/marcas#${b.slug}`} className={`group flex h-full flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-white transition ${compact ? 'min-h-[60px] min-w-[120px] px-5 py-3' : 'min-h-[96px] px-4 py-4'} hover:-translate-y-0.5 hover:border-brand-accent/40 hover:shadow-lg`}>
+                {/* Casilla uniforme 2:1 con un margen mínimo: el logo ocupa ~92 % del espacio útil, sin deformarse. */}
+                <Link href={`/marcas#${b.slug}`} title={b.name} className="group relative grid aspect-[2/1] place-items-center rounded-xl border border-line bg-white p-2 transition hover:-translate-y-0.5 hover:border-brand-accent/40 hover:shadow-lg">
                   {b.logo
-                    ? <img src={b.logo} alt={b.name} loading="lazy" className={`${compact ? 'max-h-8' : 'max-h-11'} w-auto max-w-full object-contain opacity-80 grayscale transition group-hover:opacity-100 group-hover:grayscale-0`} />
-                    : <span className={`font-display text-balance text-center font-bold leading-tight text-ink/75 [overflow-wrap:break-word] ${compact ? 'text-base' : 'text-lg'}`}>{b.name}</span>}
-                  {b.relationship_verified && <span className="rounded-full bg-brand-accent/10 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-accent">Alianza acreditada</span>}
+                    ? <BrandLogoFit src={b.logo} alt={b.name} className="opacity-80 grayscale transition group-hover:opacity-100 group-hover:grayscale-0" />
+                    : <span className={`font-display text-balance text-center font-bold leading-tight text-ink/75 [overflow-wrap:break-word] ${compact ? 'text-sm sm:text-base' : 'text-base sm:text-lg'}`}>{b.name}</span>}
                 </Link>
+                {b.relationship_verified && <p className="mt-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-brand-accent">Alianza acreditada</p>}
               </li>
             ))}
           </ul>
