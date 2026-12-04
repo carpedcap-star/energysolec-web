@@ -7,6 +7,7 @@ import { IconShield } from './icons';
 
 const kindLabel = (k: string) => BRAND_ASSET_KINDS.find((x) => x.id === k)?.label ?? 'Documento';
 const LONG = 140; // a partir de aquí la descripción se recorta y aparece «Conocer más»
+const BADGE_MAX = 28; // distintivo corto («Distribuidor oficial»); un texto más largo va al cuerpo de la tarjeta
 
 /**
  * Tarjeta pública de una marca: imagen referencial del producto (o el logo si no hay), logo, nombre, distintivo de
@@ -17,6 +18,8 @@ export function BrandCard({ b }: { b: Brand }) {
   const id = useId();
   const desc = b.description?.trim() ?? '';
   const long = desc.length > LONG;
+  const rel = b.relationship_verified ? b.relationship?.trim() ?? '' : '';
+  const badge = rel && rel.length <= BADGE_MAX ? rel : 'Partner autorizado';
   const initials = b.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase();
   return (
     <article id={b.slug} className={`group flex h-full min-w-0 scroll-mt-24 flex-col overflow-hidden rounded-2xl border bg-white transition hover:-translate-y-1 hover:shadow-xl ${b.relationship_verified ? 'border-brand/70' : 'border-line'}`}>
@@ -28,8 +31,8 @@ export function BrandCard({ b }: { b: Brand }) {
             ? <BrandLogoFit src={b.logo} alt={b.name} inset="inset-x-[16%] inset-y-[24%]" />
             : <span aria-hidden className="font-display absolute inset-0 m-auto grid h-16 w-16 place-items-center rounded-2xl bg-brand-dark text-2xl font-extrabold text-brand">{initials}</span>}
         {b.relationship_verified && (
-          <span className="absolute left-3 top-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-full bg-brand-dark/90 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur" title={b.relationship ?? undefined}>
-            <IconShield className="h-3.5 w-3.5 shrink-0 text-brand" /><span className="truncate">{b.relationship || 'Partner autorizado'}</span>
+          <span className="absolute left-3 top-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-full bg-brand-dark/90 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur" title={rel || undefined}>
+            <IconShield className="h-3.5 w-3.5 shrink-0 text-brand" /><span className="truncate">{badge}</span>
           </span>
         )}
       </div>
@@ -38,6 +41,7 @@ export function BrandCard({ b }: { b: Brand }) {
           {b.product_image && b.logo && <div className="relative h-9 w-20 shrink-0"><BrandLogoFit src={b.logo} alt={`Logo de ${b.name}`} inset="inset-0" /></div>}
           <h3 className="font-display min-w-0 text-lg font-bold leading-tight [overflow-wrap:anywhere]">{b.name}</h3>
         </div>
+        {rel.length > BADGE_MAX && <p className="mt-2 text-[13px] font-medium leading-snug text-ink/80">{rel}</p>}
         {desc && (
           <div className="mt-3">
             <p id={id} className={`text-[14px] leading-relaxed text-muted ${long && !open ? 'line-clamp-3' : ''}`}>{desc}</p>

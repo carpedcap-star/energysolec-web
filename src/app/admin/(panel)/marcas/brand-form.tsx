@@ -133,7 +133,7 @@ export function BrandForm({ brand: b }: { brand: BrandRecord | null }) {
 
       <Section title="Relación comercial" intro="Solo se publica con respaldo documental verificado y vigente (contrato, carta de autorización o certificado del fabricante). El documento queda en almacenamiento privado.">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id={f('rel')} label="Relación" hint="Ej.: «Distribuidor autorizado», «Instalador certificado».">
+          <Field id={f('rel')} label="Relación" hint="Texto corto para el distintivo de la tarjeta (hasta 28 caracteres), p. ej. «Distribuidor oficial», «Partner autorizado». Uno más largo se muestra dentro de la tarjeta.">
             <input id={f('rel')} name="relationship" maxLength={80} value={relationship} onChange={(e) => setRelationship(e.target.value)} className="input" />
           </Field>
           <Field id={f('until')} label="Vigente hasta" hint="Vacío si el documento no vence.">
