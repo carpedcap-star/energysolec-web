@@ -1,11 +1,12 @@
 -- =====================================================================================================
 -- 06_PARCHE_SEGURIDAD_PRODUCCION.sql — Energy Solutions Ecuador · energysolec-web
--- Para el proyecto que ya se instaló con 01 (migraciones 0001–0010). Aplica: 0011_function_privileges.sql.
+-- Para el proyecto que ya se instaló con 01 (migraciones 0001–0010). Aplica: 0011_function_privileges.sql, 0012_brand_product_image.sql.
 -- ARCHIVO GENERADO por scripts/generar-sql-produccion.mjs desde supabase/migrations/: no lo edites a mano.
 --
 -- · Una sola transacción: si algo falla, no cambia nada.
--- · Idempotente: solo REVOKE, GRANT y ALTER FUNCTION … SET; ejecutarlo de nuevo no duplica ni rompe nada.
--- · No toca tablas, datos, usuarios, políticas RLS ni funciones de Supabase (rls_auto_enable queda igual).
+-- · Idempotente: solo REVOKE, GRANT, ALTER FUNCTION … SET y ALTER TABLE … ADD COLUMN IF NOT EXISTS; ejecutarlo de nuevo no
+--   duplica ni rompe nada.
+-- · No modifica ni borra datos, usuarios, políticas RLS ni funciones de Supabase (rls_auto_enable queda igual).
 -- · Registra la migración en supabase_migrations.schema_migrations, como `supabase db push`.
 -- · Al final muestra los permisos de cada función para que veas el resultado.
 -- =====================================================================================================
@@ -80,8 +81,23 @@ alter function public.next_advisor() set search_path = public, pg_temp;
 alter function public.claim_outbound(integer, integer) set search_path = public, pg_temp;
 alter function public.prune_rate_limits(integer) set search_path = public, pg_temp;
 
+-- ─────────────────────────────────────────────────────────────────────────────────────────────────────
+-- 0012_brand_product_image.sql
+-- ─────────────────────────────────────────────────────────────────────────────────────────────────────
+-- =====================================================================
+-- 0012 · Marcas: imagen referencial del producto, independiente del logo
+--
+-- Imagen pública (bucket public-media, carpeta brands/) con su texto alternativo. Idempotente: solo
+-- ALTER … ADD COLUMN IF NOT EXISTS y GRANT, para llegar a producción con el parche 06.
+-- =====================================================================
+alter table public.brands add column if not exists product_image uuid references public.media(id);
+alter table public.brands add column if not exists product_image_alt text;
+-- Igual que el logo: columnas públicas para anon/authenticated (0004 limita brands por columna).
+grant select (product_image, product_image_alt) on public.brands to anon, authenticated;
+
 insert into supabase_migrations.schema_migrations (version, name) values
-  ('0011', 'function_privileges')
+  ('0011', 'function_privileges'),
+  ('0012', 'brand_product_image')
 on conflict (version) do nothing;
 
 commit;

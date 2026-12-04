@@ -323,7 +323,7 @@ export async function resetContentBlockAction(page: string, slot: string, _: unk
 }
 
 // ---------------------------------------------------------------- Marcas
-function revalidateBrands() { revalidatePath('/marcas'); revalidatePath('/'); revalidatePath('/tienda'); revalidatePath('/admin/marcas'); }
+function revalidateBrands() { revalidatePath('/marcas'); revalidatePath('/'); revalidatePath('/tienda'); revalidatePath('/soluciones/[segmento]', 'page'); revalidatePath('/admin/marcas'); }
 /** PDF o imagen escaneada (para respaldos). */
 function checkDocOrImage(bytes: Uint8Array, name: string): SniffedType | string {
   const d = checkUpload(bytes, 'document', name);
@@ -355,6 +355,7 @@ export async function saveBrandAction(_: unknown, fd: FormData): Promise<{ error
   fd.delete('asset.media_id'); mids.forEach((m) => fd.append('asset.media_id', m));
 
   const logoFile = files(fd.getAll('new_logo'))[0];
+  const productFile = files(fd.getAll('new_product_image'))[0];
   const docFile = files(fd.getAll('new_doc'))[0];
   // Con un respaldo nuevo, la validación ya lo cuenta como cargado.
   if (docFile && !fd.get('relationship_doc_id')) fd.set('relationship_doc_id', 'pending-doc');
@@ -366,15 +367,21 @@ export async function saveBrandAction(_: unknown, fd: FormData): Promise<{ error
   // 2) Solo se conservan archivos que ya pertenecían a esta marca.
   const ownAssets = new Set(prev?.assets.map((a) => a.media?.id).filter(Boolean));
   if ((input.logo_id && input.logo_id !== prev?.logo?.id)
+    || (input.product_image_id && input.product_image_id !== prev?.product_image?.id)
     || (input.relationship_doc_id && input.relationship_doc_id !== 'pending-doc' && input.relationship_doc_id !== prev?.relationship_doc?.id)
     || input.assets.some((a) => a.media_id && !a.media_id.startsWith('pending-') && !ownAssets.has(a.media_id)))
     return { error: 'Los archivos cambiaron mientras editabas. Recarga la página.' };
 
-  let logo: { bytes: Uint8Array; t: SniffedType } | null = null, doc: { bytes: Uint8Array; t: SniffedType } | null = null;
+  let logo: { bytes: Uint8Array; t: SniffedType } | null = null, product: { bytes: Uint8Array; t: SniffedType } | null = null, doc: { bytes: Uint8Array; t: SniffedType } | null = null;
   if (logoFile) {
     const c = await checkedImages([logoFile]);
     if (typeof c === 'string') return { error: `${c} (el logo debe ser PNG, JPG o WebP; SVG no se acepta por seguridad).` };
     logo = c[0];
+  }
+  if (productFile) {
+    const c = await checkedImages([productFile]);
+    if (typeof c === 'string') return { error: `${c} (la imagen del producto debe ser JPG, PNG o WebP).` };
+    product = c[0];
   }
   if (docFile) {
     const bytes = new Uint8Array(await docFile.arrayBuffer());
@@ -389,6 +396,8 @@ export async function saveBrandAction(_: unknown, fd: FormData): Promise<{ error
     const up = (c: { bytes: Uint8Array; t: SniffedType }, folder: string, bucket?: 'private-docs') =>
       store.uploadMedia({ bytes: c.bytes, mime: c.t.mime, ext: c.t.ext, kind: c.t.kind, folder, alt: input.name, bucket });
     if (logo) input.logo_id = (await up(logo, 'brands')).id;
+    if (product) input.product_image_id = (await store.uploadMedia({ bytes: product.bytes, mime: product.t.mime, ext: product.t.ext, kind: product.t.kind, folder: 'brands', alt: input.product_image_alt || `Producto de ${input.name}` })).id;
+    if (!input.product_image_id) input.product_image_alt = null;
     if (doc) input.relationship_doc_id = (await up(doc, 'brand-backing', 'private-docs')).id;
     for (const a of input.assets) if (a.media_id?.startsWith('pending-')) a.media_id = (await up(pending.get(a.media_id)!, 'brand-assets')).id;
     savedId = await store.saveBrand(input);

@@ -153,6 +153,8 @@ export type ProjectInput = Omit<ProjectRecord, 'id' | 'cover' | 'gallery' | 'upd
  */
 export type Brand = {
   id: string; slug: string; name: string; logo: string | null; description: string | null;
+  /** Imagen referencial del producto (pública), independiente del logo. */
+  product_image: string | null; product_image_alt: string | null;
   relationship: string | null; relationship_verified: boolean; published: boolean;
   assets: { kind: BrandAssetKind; title: string; url: string }[];
 };
@@ -165,11 +167,12 @@ export type BrandAsset = { id: string; kind: BrandAssetKind; title: string; medi
 /** Marca completa para el panel. `relationship_doc` está en el bucket privado: su URL es la ruta protegida del panel. */
 export type BrandRecord = {
   id: string; slug: string; name: string; logo: MediaRef | null; description: string | null;
+  product_image: MediaRef | null; product_image_alt: string | null;
   relationship: string | null; relationship_verified: boolean; relationship_doc: MediaRef | null; relationship_valid_until: string | null;
   published: boolean; sort: number; assets: BrandAsset[];
 };
-export type BrandInput = Omit<BrandRecord, 'id' | 'logo' | 'relationship_doc' | 'assets'> & {
-  id?: string; logo_id: string | null; relationship_doc_id: string | null;
+export type BrandInput = Omit<BrandRecord, 'id' | 'logo' | 'product_image' | 'relationship_doc' | 'assets'> & {
+  id?: string; logo_id: string | null; product_image_id: string | null; relationship_doc_id: string | null;
   assets: { id?: string; kind: BrandAssetKind; title: string; media_id: string | null; url: string | null }[];
 };
 

@@ -6,6 +6,7 @@ import type { BillCalcInput } from '@/lib/services/bill';
 import { track } from '../consent';
 import { TURNSTILE_ERROR, useTurnstile } from '@/components/turnstile';
 import { TURNSTILE_ACTIONS } from '@/lib/turnstile';
+import { shrinkImage } from '@/lib/shrink-image';
 
 export type BillRead = {
   distributor: string | null; tariffCategory: string | null; billingPeriod: string | null; energyKwh: number | null;
@@ -18,21 +19,6 @@ export type BillCheck = { tariffCode: string; computedUsd: number; billedUsd: nu
 export type BillResult = { uploadId: string; proposal: BillCalcInput; read: BillRead; check?: BillCheck };
 
 const MAX_BYTES = 4 * 1024 * 1024;
-
-/** Reduce fotos grandes en el navegador (máx. 2000 px, JPEG): las fotos de celular superan con facilidad el límite. */
-async function shrinkImage(file: File): Promise<Blob> {
-  if (!file.type.startsWith('image/') || (file.size <= 1.5 * 1024 * 1024 && file.type !== 'image/heic')) return file;
-  try {
-    const bmp = await createImageBitmap(file);
-    const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bmp.width * k); canvas.height = Math.round(bmp.height * k);
-    canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-    bmp.close();
-    const out = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
-    return out ?? file;
-  } catch { return file; }
-}
 
 const num = (n: number | null, unit: string) => (n == null ? '—' : `${n.toLocaleString('es-EC')} ${unit}`);
 

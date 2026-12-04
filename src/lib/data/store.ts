@@ -220,8 +220,8 @@ type DevUser = Omit<StaffUser, 'activated'> & { password_hash?: string; token_ha
 type DevPost = Omit<BlogPostRecord, 'cover'> & { cover_id: string | null };
 type DevAsset = { id: string; kind: BrandAssetKind; title: string; media_id: string | null; url: string | null };
 /** Marca en el archivo local: medios por id; archivos anteriores no traen los campos nuevos. */
-type DevBrand = Omit<BrandRecord, 'logo' | 'relationship_doc' | 'assets' | 'relationship_valid_until' | 'sort'> & {
-  logo?: unknown; logo_id?: string | null; relationship_doc_id?: string | null; relationship_valid_until?: string | null; sort?: number; assets?: unknown;
+type DevBrand = Omit<BrandRecord, 'logo' | 'product_image' | 'product_image_alt' | 'relationship_doc' | 'assets' | 'relationship_valid_until' | 'sort'> & {
+  logo?: unknown; logo_id?: string | null; product_image_id?: string | null; product_image_alt?: string | null; relationship_doc_id?: string | null; relationship_valid_until?: string | null; sort?: number; assets?: unknown;
   asset_rows?: DevAsset[];
 };
 type DevService = Omit<ServiceRow, 'cover'> & { cover_id: string | null };
@@ -257,6 +257,7 @@ function devBrandRecord(db: DevDb, b: DevBrand): BrandRecord {
     id: b.id, slug: b.slug, name: b.name, description: b.description, relationship: b.relationship, relationship_verified: b.relationship_verified,
     published: b.published, sort: b.sort ?? 0, relationship_valid_until: b.relationship_valid_until ?? null,
     logo: b.logo_id ? devMediaRef(db, b.logo_id) : null,
+    product_image: b.product_image_id ? devMediaRef(db, b.product_image_id) : null, product_image_alt: b.product_image_alt ?? null,
     relationship_doc: b.relationship_doc_id ? devMediaRef(db, b.relationship_doc_id) : null,
     assets: (b.asset_rows ?? []).map((a) => ({ id: a.id, kind: a.kind, title: a.title, url: a.url, media: a.media_id ? devMediaRef(db, a.media_id) : null })),
   };
@@ -593,13 +594,14 @@ const devStore: Store = {
   getBrandRecord: (id) => tx((db) => { const b = db.brands.find((x) => x.id === id); return b ? devBrandRecord(db, b) : null; }),
   saveBrand: (input) => tx((db) => {
     if (db.brands.some((x) => x.id !== input.id && x.slug === input.slug)) throw new Error(`Ya existe otra marca con el identificador «${input.slug}».`);
-    const ids = [input.logo_id, input.relationship_doc_id, ...input.assets.map((a) => a.media_id)].filter((x): x is string => !!x);
+    const ids = [input.logo_id, input.product_image_id, input.relationship_doc_id, ...input.assets.map((a) => a.media_id)].filter((x): x is string => !!x);
     for (const id of ids) if (!db.media.some((m) => m.id === id)) throw new Error('Uno de los archivos ya no existe. Vuelve a cargarlo.');
     if (input.relationship_doc_id && db.media.find((m) => m.id === input.relationship_doc_id)?.bucket !== 'private-docs') throw new Error('El documento de respaldo debe estar en el almacenamiento privado.');
-    const { id, logo_id, relationship_doc_id, assets, ...rest } = input;
+    if (input.product_image_id && db.media.find((m) => m.id === input.product_image_id)?.bucket === 'private-docs') throw new Error('La imagen del producto debe ser pública.');
+    const { id, logo_id, product_image_id, relationship_doc_id, assets, ...rest } = input;
     const prev = id ? db.brands.find((x) => x.id === id) : undefined;
     if (id && !prev) throw new Error('Marca no encontrada.');
-    const row: DevBrand = { ...rest, id: id ?? randomUUID(), logo_id, relationship_doc_id, asset_rows: assets.map((a) => ({ ...a, id: a.id ?? randomUUID() })) };
+    const row: DevBrand = { ...rest, id: id ?? randomUUID(), logo_id, product_image_id, relationship_doc_id, asset_rows: assets.map((a) => ({ ...a, id: a.id ?? randomUUID() })) };
     if (prev) db.brands[db.brands.indexOf(prev)] = row; else db.brands.push(row);
     return row.id;
   }),
@@ -852,11 +854,12 @@ async function mapPostRecords(rows: any[]): Promise<BlogPostRecord[]> {
 }
 const BRAND_SELECT = '*, brand_assets(id, kind, title, media_id, url, sort)';
 async function mapBrandRecords(rows: any[]): Promise<BrandRecord[]> {
-  const media = await mediaMap(rows.flatMap((b) => [b.logo, b.relationship_doc, ...((b.brand_assets ?? []) as any[]).map((a) => a.media_id)]).filter(Boolean));
+  const media = await mediaMap(rows.flatMap((b) => [b.logo, b.product_image, b.relationship_doc, ...((b.brand_assets ?? []) as any[]).map((a) => a.media_id)]).filter(Boolean));
   return rows.map((b) => ({
     id: b.id, slug: b.slug, name: b.name, description: b.description, relationship: b.relationship, relationship_verified: b.relationship_verified,
     relationship_valid_until: b.relationship_valid_until ?? null, published: b.published, sort: b.sort ?? 0,
     logo: b.logo ? media.get(b.logo) ?? null : null,
+    product_image: b.product_image ? media.get(b.product_image) ?? null : null, product_image_alt: b.product_image_alt ?? null,
     relationship_doc: b.relationship_doc ? media.get(b.relationship_doc) ?? null : null,
     assets: ((b.brand_assets ?? []) as any[]).sort((x, y) => (x.sort ?? 0) - (y.sort ?? 0))
       .map((a) => ({ id: a.id, kind: a.kind, title: a.title, url: a.url ?? null, media: a.media_id ? media.get(a.media_id) ?? null : null })),
@@ -1199,9 +1202,15 @@ return {
   },
   async saveBrand(input) {
     const c = sb();
-    const { id, logo_id, relationship_doc_id, assets, ...rest } = input;
-    const row = { ...rest, logo: logo_id, relationship_doc: relationship_doc_id };
-    const r = id ? await c.from('brands').update(row).eq('id', id).select('id').maybeSingle() : await c.from('brands').insert(row).select('id').single();
+    const { id, logo_id, product_image_id, product_image_alt, relationship_doc_id, assets, ...rest } = input;
+    const base = { ...rest, logo: logo_id, relationship_doc: relationship_doc_id };
+    const write = (row: object) => (id ? c.from('brands').update(row).eq('id', id).select('id').maybeSingle() : c.from('brands').insert(row).select('id').single());
+    let r = await write({ ...base, product_image: product_image_id, product_image_alt });
+    // Base sin la migración 0012 todavía: sin imagen referencial se guarda igual; con imagen, se avisa.
+    if (r.error && /product_image/.test(r.error.message) && (r.error.code === 'PGRST204' || r.error.code === '42703')) {
+      if (product_image_id) throw new Error('Para guardar la imagen referencial falta aplicar la actualización de la base (supabase/produccion/06_PARCHE_SEGURIDAD_PRODUCCION.sql).');
+      r = await write(base);
+    }
     if (r.error) throw brandDbError(r.error);
     if (!r.data) throw new Error('Marca no encontrada.');
     const bid = (r.data as { id: string }).id;

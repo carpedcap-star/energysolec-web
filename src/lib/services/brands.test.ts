@@ -54,3 +54,12 @@ describe('marcas: formulario del panel', () => {
     expect((one('catalog', 'Catálogo', '', 'http://x.com') as { error: string }).error).toMatch(/https/);
   });
 });
+
+describe('marcas: imagen referencial del producto', () => {
+  const img = { id: 'p1', path: 'brands/p1.webp', url: 'https://x/p1.webp', alt: null };
+  it('se publica con su texto alternativo, o uno por defecto; sin imagen, ambos null', () => {
+    expect(toPublicBrand(rec({ product_image: img, product_image_alt: 'Inversor híbrido' }))).toMatchObject({ product_image: img.url, product_image_alt: 'Inversor híbrido' });
+    expect(toPublicBrand(rec({ product_image: img, product_image_alt: null })).product_image_alt).toMatch(/^Producto de /);
+    expect(toPublicBrand(rec({ product_image: null, product_image_alt: 'x' }))).toMatchObject({ product_image: null, product_image_alt: null });
+  });
+});

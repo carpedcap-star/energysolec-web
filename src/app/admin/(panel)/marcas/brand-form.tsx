@@ -5,6 +5,7 @@ import { BRAND_ASSET_KINDS, type BrandAssetKind, type BrandRecord, type MediaRef
 import { slugify, UPLOAD_LIMITS } from '@/lib/services/catalog';
 import { relationshipIsPublic, todayEc } from '@/lib/services/brands';
 import { Field, FILE_INPUT, IconBtn, mb, Section } from '../form-ui';
+import { shrinkImage } from '@/lib/shrink-image';
 
 const MAX_REQUEST = 24 * 1024 * 1024;
 type Row = { key: number; id?: string; kind: BrandAssetKind; title: string; media: MediaRef | null; url: string; file: File | null };
@@ -15,6 +16,10 @@ export function BrandForm({ brand: b }: { brand: BrandRecord | null }) {
   const [name, setName] = useState(b?.name ?? '');
   const [logo, setLogo] = useState<MediaRef | null>(b?.logo ?? null);
   const [newLogo, setNewLogo] = useState<{ file: File; url: string } | null>(null);
+  const [product, setProduct] = useState<MediaRef | null>(b?.product_image ?? null);
+  const [newProduct, setNewProduct] = useState<{ file: File; url: string } | null>(null);
+  const [productAlt, setProductAlt] = useState(b?.product_image_alt ?? '');
+  const [shrinking, setShrinking] = useState(false);
   const [relationship, setRelationship] = useState(b?.relationship ?? '');
   const [verified, setVerified] = useState(b?.relationship_verified ?? false);
   const [validUntil, setValidUntil] = useState(b?.relationship_valid_until ?? '');
@@ -38,10 +43,12 @@ export function BrandForm({ brand: b }: { brand: BrandRecord | null }) {
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setClientError('');
-    const total = (newLogo?.file.size ?? 0) + (newDoc?.size ?? 0) + rows.reduce((a, r) => a + (r.file?.size ?? 0), 0);
+    if (shrinking) return setClientError('Espera a que termine de prepararse la imagen del producto.');
+    const total = (newLogo?.file.size ?? 0) + (newProduct?.file.size ?? 0) + (newDoc?.size ?? 0) + rows.reduce((a, r) => a + (r.file?.size ?? 0), 0);
     if (total > MAX_REQUEST) return setClientError(`Los archivos nuevos suman ${mb(total)}; el máximo por guardado es ${mb(MAX_REQUEST)}. Súbelos en varias veces.`);
     const fd = new FormData(e.currentTarget);
     if (newLogo) fd.append('new_logo', newLogo.file);
+    if (newProduct) fd.append('new_product_image', newProduct.file);
     if (newDoc) fd.append('new_doc', newDoc);
     for (const r of rows) if (r.file) fd.append(`asset_file.${r.key}`, r.file);
     startTransition(() => dispatch(fd));
@@ -79,6 +86,47 @@ export function BrandForm({ brand: b }: { brand: BrandRecord | null }) {
               }} />
               <p id={f('logo-hint')} className="mt-1 text-xs text-muted">Usa el logo oficial del fabricante, PNG con fondo transparente.</p>
             </div>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Imagen referencial del producto" intro="Foto principal de la tarjeta pública de la marca (panel, inversor, batería, estructura…), independiente del logo. Sin imagen, la tarjeta muestra el logo.">
+        {product && !newProduct && <input type="hidden" name="product_image_id" value={product.id} />}
+        <div className="flex flex-wrap items-start gap-5">
+          {(newProduct || product) ? (
+            <div className={`grid aspect-[4/3] w-60 place-items-center overflow-hidden rounded-xl border bg-white p-2 ${newProduct ? 'border-dashed border-brand-accent' : 'border-line'}`}>
+              <img src={newProduct?.url ?? product!.url} alt={productAlt || `Producto de ${name || 'la marca'}`} className="max-h-full max-w-full object-contain" />
+            </div>
+          ) : <p className="w-60 rounded-xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">Sin imagen del producto: se muestra el logo.</p>}
+          <div className="min-w-[14rem] flex-1 space-y-4">
+            <div>
+              <label htmlFor={f('product')} className="label">{product || newProduct ? 'Reemplazar imagen' : 'Cargar imagen'}</label>
+              <input id={f('product')} type="file" accept="image/png,image/jpeg,image/webp" disabled={shrinking} className={FILE_INPUT} aria-describedby={f('product-hint')} onChange={async (e) => {
+                const x = e.target.files?.[0]; e.target.value = '';
+                if (!x) return;
+                if (!/^image\/(png|jpeg|webp)$/.test(x.type)) return setClientError(`"${x.name}": usa una imagen JPG, PNG o WebP.`);
+                setClientError(''); setShrinking(true);
+                // Optimización: máx. 1600 px en WebP antes de subir (conserva la transparencia).
+                const blob = await shrinkImage(x, { maxPx: 1600, type: 'image/webp', quality: 0.85, minBytes: 0 });
+                setShrinking(false);
+                const ext = blob.type === 'image/webp' ? 'webp' : blob.type === 'image/png' ? 'png' : 'jpg';
+                const file = blob === x ? x : new File([blob], x.name.replace(/\.[^.]+$/, '') + '.' + ext, { type: blob.type });
+                if (file.size > UPLOAD_LIMITS.image) return setClientError(`"${x.name}": la imagen supera ${mb(UPLOAD_LIMITS.image)} incluso optimizada.`);
+                if (newProduct) URL.revokeObjectURL(newProduct.url);
+                setNewProduct({ file, url: URL.createObjectURL(file) });
+              }} />
+              <p id={f('product-hint')} className="mt-1 text-xs text-muted">{shrinking ? 'Optimizando la imagen…' : 'JPG, PNG o WebP. Se optimiza al cargarla (máx. 1600 px). Ideal: producto sobre fondo blanco o transparente, formato horizontal 4:3.'}</p>
+            </div>
+            {(newProduct || product) && (
+              <>
+                <Field id={f('product-alt')} label="Texto alternativo" hint="Describe la imagen para accesibilidad y buscadores. Ej.: «Inversor híbrido SMA Sunny Boy Smart Energy».">
+                  <input id={f('product-alt')} name="product_image_alt" maxLength={160} value={productAlt} onChange={(e) => setProductAlt(e.target.value)} placeholder={`Producto de ${name || 'la marca'}`} className="input" />
+                </Field>
+                <button type="button" className="btn-ghost !py-2 text-sm" onClick={() => { if (newProduct) { URL.revokeObjectURL(newProduct.url); setNewProduct(null); } else setProduct(null); }}>
+                  {newProduct ? (product ? 'Descartar la imagen nueva' : 'Descartar la imagen') : 'Eliminar la imagen'}
+                </button>
+              </>
+            )}
           </div>
         </div>
       </Section>
@@ -173,7 +221,7 @@ export function BrandForm({ brand: b }: { brand: BrandRecord | null }) {
 
       <div className="sticky bottom-0 z-10 -mx-5 border-t border-line bg-surface/95 px-5 py-4 backdrop-blur lg:-mx-10 lg:px-10">
         {error && <p ref={errRef} tabIndex={-1} role="alert" className="mb-3 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700 outline-none">{error}</p>}
-        <button className="btn-dark w-full sm:w-auto" disabled={pending}>{pending ? 'Guardando…' : b ? 'Guardar cambios' : 'Crear marca'}</button>
+        <button className="btn-dark w-full sm:w-auto" disabled={pending || shrinking}>{pending ? 'Guardando…' : b ? 'Guardar cambios' : 'Crear marca'}</button>
       </div>
     </form>
   );

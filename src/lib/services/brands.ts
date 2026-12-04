@@ -18,6 +18,7 @@ export function toPublicBrand(r: BrandRecord, today = todayEc()): Brand {
   const shown = relationshipIsPublic(r, today);
   return {
     id: r.id, slug: r.slug, name: r.name, logo: r.logo?.url ?? null, description: r.description,
+    product_image: r.product_image?.url ?? null, product_image_alt: r.product_image ? (r.product_image_alt || `Producto de ${r.name}`) : null,
     relationship: shown ? r.relationship : null, relationship_verified: shown, published: r.published,
     assets: r.assets.map((a) => ({ kind: a.kind, title: a.title, url: a.media?.url ?? a.url ?? '' })).filter((a) => a.url),
   };
@@ -40,6 +41,8 @@ export const BrandSchema = z.object({
   slug: z.string().trim().min(2, 'El identificador es obligatorio').max(80).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Identificador: solo minúsculas, números y guiones'),
   name: z.string().trim().min(2, 'El nombre es obligatorio').max(80),
   logo_id: z.string().min(1).max(64).nullable(),
+  product_image_id: z.string().min(1).max(64).nullable(),
+  product_image_alt: z.string().trim().max(160, 'Texto alternativo de la imagen: máximo 160 caracteres').nullable(),
   description: z.string().trim().max(600).nullable(),
   relationship: z.string().trim().max(80).nullable(),
   relationship_verified: z.boolean(),
@@ -70,6 +73,8 @@ export function parseBrandForm(fd: FormData): { data: BrandInput } | { error: st
     slug: str(fd, 'slug') || slugify(name),
     name,
     logo_id: optStr(fd, 'logo_id'),
+    product_image_id: optStr(fd, 'product_image_id'),
+    product_image_alt: optStr(fd, 'product_image_alt'),
     description: optStr(fd, 'description'),
     relationship: optStr(fd, 'relationship'),
     relationship_verified: fd.get('relationship_verified') === 'on',

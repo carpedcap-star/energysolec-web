@@ -32,7 +32,7 @@ export const SEED_PROJECTS: ProjectRecord[] = [
 export const SEED_BRANDS: BrandRecord[] = [
   'KACO New Energy – Siemens', 'AE Solar', 'Huawei', 'SMA', 'Fronius', 'GoodWe', 'Deye', 'Pylontech', 'BYD', 'Suntree', 'ACESCO', 'Alurack',
 ].map((name, i) => ({
-  id: `brand-${i}`, slug: name.toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/-+$/, ''), name, logo: null, description: null,
+  id: `brand-${i}`, slug: name.toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/-+$/, ''), name, logo: null, description: null, product_image: null, product_image_alt: null,
   relationship: null, relationship_verified: false, published: true,
   relationship_doc: null, relationship_valid_until: null, sort: i, assets: [],
 }));

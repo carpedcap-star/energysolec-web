@@ -1,6 +1,6 @@
 -- =====================================================================================================
 -- 01_MIGRACIONES_PRODUCCION.sql — Energy Solutions Ecuador · energysolec-web
--- Migraciones 0001 a 0011 consolidadas en su orden, para el SQL Editor de Supabase.
+-- Migraciones 0001 a 0012 consolidadas en su orden, para el SQL Editor de Supabase.
 -- ARCHIVO GENERADO por scripts/generar-sql-produccion.mjs desde supabase/migrations/: no lo edites a mano.
 --
 -- · Se ejecuta UNA sola vez, sobre un proyecto recién creado. Si la base ya tiene el esquema, se detiene sin
@@ -1216,6 +1216,20 @@ alter function public.claim_outbound(integer, integer) set search_path = public,
 alter function public.prune_rate_limits(integer) set search_path = public, pg_temp;
 
 -- ─────────────────────────────────────────────────────────────────────────────────────────────────────
+-- 0012_brand_product_image.sql
+-- ─────────────────────────────────────────────────────────────────────────────────────────────────────
+-- =====================================================================
+-- 0012 · Marcas: imagen referencial del producto, independiente del logo
+--
+-- Imagen pública (bucket public-media, carpeta brands/) con su texto alternativo. Idempotente: solo
+-- ALTER … ADD COLUMN IF NOT EXISTS y GRANT, para llegar a producción con el parche 06.
+-- =====================================================================
+alter table public.brands add column if not exists product_image uuid references public.media(id);
+alter table public.brands add column if not exists product_image_alt text;
+-- Igual que el logo: columnas públicas para anon/authenticated (0004 limita brands por columna).
+grant select (product_image, product_image_alt) on public.brands to anon, authenticated;
+
+-- ─────────────────────────────────────────────────────────────────────────────────────────────────────
 -- Registro de migraciones (mismo formato que usa la CLI de Supabase)
 -- ─────────────────────────────────────────────────────────────────────────────────────────────────────
 create schema if not exists supabase_migrations;
@@ -1231,7 +1245,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('0008', 'solar_resource_cache'),
   ('0009', 'industrial_requests'),
   ('0010', 'server_actor'),
-  ('0011', 'function_privileges')
+  ('0011', 'function_privileges'),
+  ('0012', 'brand_product_image')
 on conflict (version) do nothing;
 
 commit;

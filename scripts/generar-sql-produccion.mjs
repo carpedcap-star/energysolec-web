@@ -380,7 +380,7 @@ order by 1;
 writeFileSync(`${OUT}/04_VERIFICACION_PRODUCCION.sql`, m04);
 // ─────────────────────────── 06: parche para producción ───────────────────────────
 // Producción se instaló con 01 hasta BASE_PRODUCCION. Este archivo le aplica las migraciones posteriores, que
-// deben ser idempotentes (solo REVOKE/GRANT/ALTER … SET), y las registra para la CLI.
+// deben ser idempotentes (solo REVOKE/GRANT/ALTER … SET o ADD COLUMN IF NOT EXISTS), y las registra para la CLI.
 const parche = versions.filter(({ v }) => v > BASE_PRODUCCION);
 for (const { f } of parche) {
   const sql = readFileSync(`supabase/migrations/${f}`, 'utf8');
@@ -394,8 +394,9 @@ writeFileSync(`${OUT}/06_PARCHE_SEGURIDAD_PRODUCCION.sql`, `-- =================
 -- ARCHIVO GENERADO por scripts/generar-sql-produccion.mjs desde supabase/migrations/: no lo edites a mano.
 --
 -- · Una sola transacción: si algo falla, no cambia nada.
--- · Idempotente: solo REVOKE, GRANT y ALTER FUNCTION … SET; ejecutarlo de nuevo no duplica ni rompe nada.
--- · No toca tablas, datos, usuarios, políticas RLS ni funciones de Supabase (rls_auto_enable queda igual).
+-- · Idempotente: solo REVOKE, GRANT, ALTER FUNCTION … SET y ALTER TABLE … ADD COLUMN IF NOT EXISTS; ejecutarlo de nuevo no
+--   duplica ni rompe nada.
+-- · No modifica ni borra datos, usuarios, políticas RLS ni funciones de Supabase (rls_auto_enable queda igual).
 -- · Registra la migración en supabase_migrations.schema_migrations, como \`supabase db push\`.
 -- · Al final muestra los permisos de cada función para que veas el resultado.
 -- =====================================================================================================
