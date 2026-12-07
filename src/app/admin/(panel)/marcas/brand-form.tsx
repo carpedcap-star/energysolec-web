@@ -2,12 +2,12 @@
 import { useActionState, useEffect, useId, useRef, useState, startTransition } from 'react';
 import { saveBrandAction } from '../../actions';
 import { BRAND_ASSET_KINDS, type BrandAssetKind, type BrandRecord, type MediaRef } from '@/lib/data/types';
-import { slugify, UPLOAD_LIMITS } from '@/lib/services/catalog';
+import { MAX_ACTION_BODY, slugify, UPLOAD_LIMITS } from '@/lib/services/catalog';
 import { relationshipIsPublic, todayEc } from '@/lib/services/brands';
 import { Field, FILE_INPUT, IconBtn, mb, Section } from '../form-ui';
 import { shrinkImage } from '@/lib/shrink-image';
 
-const MAX_REQUEST = 24 * 1024 * 1024;
+const MAX_REQUEST = MAX_ACTION_BODY;
 type Row = { key: number; id?: string; kind: BrandAssetKind; title: string; media: MediaRef | null; url: string; file: File | null };
 
 export function BrandForm({ brand: b }: { brand: BrandRecord | null }) {

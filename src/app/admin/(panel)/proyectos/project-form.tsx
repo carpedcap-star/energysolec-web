@@ -3,15 +3,22 @@ import { useActionState, useEffect, useId, useRef, useState, startTransition } f
 import { saveProjectAction } from '../../actions';
 import { PROJECT_STATUSES, type MediaRef, type ProjectRecord } from '@/lib/data/types';
 import { PROVINCES } from '@/lib/ecuador';
-import { slugify, UPLOAD_LIMITS } from '@/lib/services/catalog';
+import { MAX_ACTION_BODY, slugify, UPLOAD_LIMITS } from '@/lib/services/catalog';
+import { shrinkImage } from '@/lib/shrink-image';
 import { parseLatLng, PROJECT_MEDIA_LIMITS } from '@/lib/services/projects';
 import { EcuadorMap, mapXY } from '@/components/ecuador-map';
 import { Field, FILE_INPUT, IconBtn, mb, Section } from '../form-ui';
 
-const MAX_REQUEST = 24 * 1024 * 1024;
+const MAX_REQUEST = MAX_ACTION_BODY;
 const INSTALL_TYPES = ['Cubierta', 'Suelo (ground mount)', 'Carport', 'Flotante', 'Fachada'];
 const numOrNull = (s: string) => { const n = Number(s.replace(',', '.')); return s.trim() !== '' && Number.isFinite(n) ? n : null; };
-const okImage = (f: File) => /^image\/(jpeg|png|webp)$/.test(f.type) && f.size <= UPLOAD_LIMITS.image;
+const okType = (f: File) => /^image\/(jpeg|png|webp)$/.test(f.type);
+/** Optimiza la foto en el navegador (WebP, máx. 2000 px) para que quepa en el envío; null si aun así supera el límite. */
+async function optimize(x: File): Promise<File | null> {
+  const blob = await shrinkImage(x, { maxPx: 2000, type: 'image/webp', quality: 0.82, minBytes: 0 });
+  const file = blob === x ? x : new File([blob], x.name.replace(/\.[^.]+$/, '') + (blob.type === 'image/webp' ? '.webp' : blob.type === 'image/png' ? '.png' : '.jpg'), { type: blob.type });
+  return file.size <= UPLOAD_LIMITS.image ? file : null;
+}
 
 export function ProjectForm({ project: p }: { project: ProjectRecord | null }) {
   const [state, dispatch, pending] = useActionState(saveProjectAction, null);
@@ -30,6 +37,7 @@ export function ProjectForm({ project: p }: { project: ProjectRecord | null }) {
   const [newCover, setNewCover] = useState<{ file: File; url: string } | null>(null);
   const [gallery, setGallery] = useState<MediaRef[]>(p?.gallery ?? []);
   const [newGallery, setNewGallery] = useState<{ file: File; url: string }[]>([]);
+  const [optimizing, setOptimizing] = useState(false);
   const errRef = useRef<HTMLParagraphElement>(null);
   const uid = useId();
   const f = (k: string) => `${uid}-${k}`;
@@ -48,20 +56,27 @@ export function ProjectForm({ project: p }: { project: ProjectRecord | null }) {
     e.preventDefault();
     setClientError('');
     const total = newGallery.reduce((a, n) => a + n.file.size, 0) + (newCover?.file.size ?? 0);
-    if (total > MAX_REQUEST) return setClientError(`Las fotos nuevas suman ${mb(total)}; el máximo por guardado es ${mb(MAX_REQUEST)}. Súbelas en varias veces.`);
+    if (optimizing) return;
+    if (total > MAX_REQUEST) return setClientError(`Las fotos nuevas suman ${mb(total)} y el máximo por guardado es ${mb(MAX_REQUEST)}: descarta algunas, guarda y agrégalas en un segundo guardado.`);
     const fd = new FormData(e.currentTarget);
     if (newCover) fd.append('new_cover', newCover.file);
     newGallery.forEach((n) => fd.append('new_gallery', n.file));
     startTransition(() => dispatch(fd));
   }
-  function addGallery(list: FileList | null) {
-    const picked = [...(list ?? [])];
-    const bad = picked.find((x) => !okImage(x));
-    if (bad) return setClientError(`"${bad.name}": usa JPG, PNG o WebP de hasta ${mb(UPLOAD_LIMITS.image)}.`);
+  async function addGallery(picked: File[]) {
+    const bad = picked.find((x) => !okType(x));
+    if (bad) return setClientError(`"${bad.name}": usa una imagen JPG, PNG o WebP.`);
     const room = PROJECT_MEDIA_LIMITS.gallery - gallery.length - newGallery.length;
     if (picked.length > room) return setClientError(`Puedes agregar ${Math.max(room, 0)} foto(s) más (máximo ${PROJECT_MEDIA_LIMITS.gallery}).`);
-    setClientError('');
-    setNewGallery((x) => [...x, ...picked.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+    setClientError(''); setOptimizing(true);
+    const out: { file: File; url: string }[] = [];
+    for (const x of picked) {
+      const file = await optimize(x);
+      if (!file) { setOptimizing(false); out.forEach((o) => URL.revokeObjectURL(o.url)); return setClientError(`"${x.name}": supera ${mb(UPLOAD_LIMITS.image)} incluso optimizada.`); }
+      out.push({ file, url: URL.createObjectURL(file) });
+    }
+    setOptimizing(false);
+    setNewGallery((x) => [...x, ...out]);
   }
   const move = (i: number, d: -1 | 1) => setGallery((x) => { const y = [...x]; [y[i], y[i + d]] = [y[i + d], y[i]]; return y; });
 
@@ -196,7 +211,7 @@ export function ProjectForm({ project: p }: { project: ProjectRecord | null }) {
         </div>
       </Section>
 
-      <Section title="Fotos" intro={`JPG, PNG o WebP de hasta ${mb(UPLOAD_LIMITS.image)}. La portada aparece en el listado y en la portada del sitio; la galería, en la ficha (máximo ${PROJECT_MEDIA_LIMITS.gallery}).`}>
+      <Section title="Fotos" intro={`JPG, PNG o WebP; se optimizan al cargarlas (máx. 2000 px). Hasta ${mb(MAX_REQUEST)} de fotos nuevas por guardado. La portada aparece en el listado y en la portada del sitio; la galería, en la ficha (máximo ${PROJECT_MEDIA_LIMITS.gallery}).`}>
         <h3 className="text-sm font-semibold">Portada</h3>
         <div className="mt-2 flex flex-wrap items-end gap-4">
           {cover && !newCover && <input type="hidden" name="cover_id" value={cover.id} />}
@@ -211,11 +226,15 @@ export function ProjectForm({ project: p }: { project: ProjectRecord | null }) {
           ) : <p className="text-sm text-muted">Sin portada.</p>}
           <div className="min-w-[14rem] flex-1">
             <label htmlFor={f('cover')} className="label">{cover || newCover ? 'Reemplazar portada' : 'Cargar portada'}</label>
-            <input id={f('cover')} type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => {
-              const file = e.target.files?.[0]; e.target.value = '';
-              if (!file) return;
-              if (!okImage(file)) return setClientError(`"${file.name}": usa JPG, PNG o WebP de hasta ${mb(UPLOAD_LIMITS.image)}.`);
-              setClientError(''); if (newCover) URL.revokeObjectURL(newCover.url); setNewCover({ file, url: URL.createObjectURL(file) });
+            <input id={f('cover')} type="file" accept="image/jpeg,image/png,image/webp" disabled={optimizing} onChange={async (e) => {
+              const x = e.target.files?.[0]; e.target.value = '';
+              if (!x) return;
+              if (!okType(x)) return setClientError(`"${x.name}": usa una imagen JPG, PNG o WebP.`);
+              setClientError(''); setOptimizing(true);
+              const file = await optimize(x);
+              setOptimizing(false);
+              if (!file) return setClientError(`"${x.name}": supera ${mb(UPLOAD_LIMITS.image)} incluso optimizada.`);
+              if (newCover) URL.revokeObjectURL(newCover.url); setNewCover({ file, url: URL.createObjectURL(file) });
             }} className={FILE_INPUT} />
           </div>
         </div>
@@ -246,8 +265,9 @@ export function ProjectForm({ project: p }: { project: ProjectRecord | null }) {
         {!gallery.length && !newGallery.length && <p className="text-sm text-muted">Sin fotos en la galería.</p>}
         <div className="mt-3">
           <label htmlFor={f('gal')} className="label">Agregar fotos a la galería</label>
-          <input id={f('gal')} type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => { addGallery(e.target.files); e.target.value = ''; }} className={FILE_INPUT} />
+          <input id={f('gal')} type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={optimizing} onChange={(e) => { const l = [...(e.target.files ?? [])]; e.target.value = ''; void addGallery(l); }} className={FILE_INPUT} />
         </div>
+        <p className="mt-2 text-xs text-muted" aria-live="polite">{optimizing ? 'Optimizando las fotos…' : `Fotos nuevas: ${mb(newGallery.reduce((a, n) => a + n.file.size, 0) + (newCover?.file.size ?? 0))} de ${mb(MAX_REQUEST)} por guardado.`}</p>
       </Section>
 
       <Section title="Publicación">
@@ -278,7 +298,7 @@ export function ProjectForm({ project: p }: { project: ProjectRecord | null }) {
 
       <div className="sticky bottom-0 z-10 -mx-5 border-t border-line bg-surface/95 px-5 py-4 backdrop-blur lg:-mx-10 lg:px-10">
         {error && <p ref={errRef} tabIndex={-1} role="alert" className="mb-3 rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700 outline-none">{error}</p>}
-        <button className="btn-dark w-full sm:w-auto" disabled={pending}>{pending ? 'Guardando…' : p ? 'Guardar cambios' : 'Crear proyecto'}</button>
+        <button className="btn-dark w-full sm:w-auto" disabled={pending || optimizing}>{pending ? 'Guardando…' : p ? 'Guardar cambios' : 'Crear proyecto'}</button>
       </div>
     </form>
   );

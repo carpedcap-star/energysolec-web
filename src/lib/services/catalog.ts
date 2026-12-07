@@ -138,6 +138,8 @@ export function parseProductForm(fd: FormData): { data: ProductInput } | { error
 
 // ---------------------------------------------------------------- Archivos
 export const UPLOAD_LIMITS = { image: 5 * 1024 * 1024, document: 15 * 1024 * 1024, maxImages: 12 };
+/** Tope por guardado del panel: Vercel rechaza cuerpos de más de ~4,5 MB (FUNCTION_PAYLOAD_TOO_LARGE, medido en producción). */
+export const MAX_ACTION_BODY = 3.9 * 1024 * 1024;
 export type SniffedType = { mime: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf'; ext: string; kind: 'image' | 'document' };
 
 /** Identifica el tipo por su firma binaria, no por el nombre ni el Content-Type declarado. SVG no se acepta (puede contener scripts). */

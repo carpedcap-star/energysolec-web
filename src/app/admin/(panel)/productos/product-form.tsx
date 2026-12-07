@@ -3,11 +3,11 @@ import { useActionState, useEffect, useId, useRef, useState, startTransition } f
 import { saveProductAction } from '../../actions';
 import { AVAILABILITY, PRICE_TIERS, type MediaRef, type ProductRecord } from '@/lib/data/types';
 import { PRODUCT_CATEGORIES } from '@/lib/data/seed';
-import { promoUntilToDate, slugify, UPLOAD_LIMITS } from '@/lib/services/catalog';
+import { MAX_ACTION_BODY, promoUntilToDate, slugify, UPLOAD_LIMITS } from '@/lib/services/catalog';
 import { Field, IconBtn, mb, Section } from '../form-ui';
 
 type Brand = { id: string; name: string };
-const MAX_REQUEST = 24 * 1024 * 1024; // margen bajo el límite de 25 MB de las server actions
+const MAX_REQUEST = MAX_ACTION_BODY;
 
 export function ProductForm({ product: p, brands }: { product: ProductRecord | null; brands: Brand[] }) {
   const [state, dispatch, pending] = useActionState(saveProductAction, null);
