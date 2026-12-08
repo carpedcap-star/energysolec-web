@@ -120,7 +120,10 @@ export type BlogAiRun = {
   id: string; at: string; kind: 'semanal' | 'manual'; week: string; status: RunStatus; topic: string; subject: string | null;
   post_id: string | null; title: string | null; published: boolean; cost_usd: number; input_tokens: number; output_tokens: number;
   searches: number; sources: number; notes: string[]; error: string | null; actor: string | null;
+  /** Versión del generador: los fallos de una versión anterior (ya corregida) no agotan los intentos de la semana. */
+  v?: number;
 };
+export const GENERATOR_VERSION = 2;
 export const readRuns = (raw: unknown): BlogAiRun[] => (raw && typeof raw === 'object' && Array.isArray((raw as { runs?: unknown }).runs) ? (raw as { runs: BlogAiRun[] }).runs : []);
 export const MAX_RUNS = 60;
 export const STALE_MS = 20 * 60_000; // una ejecución «en curso» más vieja se considera caída
@@ -139,7 +142,7 @@ export function weeklyDue(now: Date, cfg: BlogAiConfig, runs: BlogAiRun[]): { du
   const mine = runs.filter((r) => r.kind === 'semanal' && r.week === week);
   if (mine.some((r) => r.status === 'ok')) return { due: false, reason: 'el artículo de esta semana ya se generó' };
   if (mine.some((r) => r.status === 'en_curso' && now.getTime() - Date.parse(r.at) < STALE_MS)) return { due: false, reason: 'hay una generación en curso' };
-  if (mine.filter((r) => r.status === 'error' || r.status === 'en_curso').length >= 2) return { due: false, reason: 'dos intentos fallidos esta semana' };
+  if (mine.filter((r) => (r.status === 'error' || r.status === 'en_curso') && (r.v ?? 1) === GENERATOR_VERSION).length >= 2) return { due: false, reason: 'dos intentos fallidos esta semana' };
   return { due: true, week };
 }
 

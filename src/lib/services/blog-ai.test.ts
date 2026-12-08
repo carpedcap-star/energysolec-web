@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../data/types';
 import {
-  BLOG_TOPICS, buildContext, costOf, DEFAULT_CONFIG, eligibleTopics, finalizeArticle, parseConfigForm, pickWeeklyTopic, projectWarnings,
+  BLOG_TOPICS, buildContext, GENERATOR_VERSION, costOf, DEFAULT_CONFIG, eligibleTopics, finalizeArticle, parseConfigForm, pickWeeklyTopic, projectWarnings,
   readConfig, slotOf, unsupportedNumbers, weekKey, weeklyDue, type ArticleOut, type BlogAiRun, type BlogContext,
 } from './blog-ai';
 import { PostSchema } from './blog';
@@ -16,7 +16,7 @@ const project = (over: Partial<Project> = {}): Project => ({
 });
 const run = (over: Partial<BlogAiRun>): BlogAiRun => ({
   id: 'r', at: '2026-12-07T13:00:00Z', kind: 'semanal', week: '2026-W50', status: 'ok', topic: 'casos', subject: null, post_id: null, title: null,
-  published: false, cost_usd: 0.5, input_tokens: 0, output_tokens: 0, searches: 0, sources: 0, notes: [], error: null, actor: null, ...over,
+  published: false, cost_usd: 0.5, input_tokens: 0, output_tokens: 0, searches: 0, sources: 0, notes: [], error: null, actor: null, v: GENERATOR_VERSION, ...over,
 });
 const ctxOf = (projects: Project[] = [project()]): BlogContext =>
   buildContext({ now: new Date('2026-12-07T15:00:00Z'), projects, brands: [], services: [{ slug: 'epc', name: 'EPC', summary: null, description: null, benefits: [], scope: [], segments: [], cover: null, isPlaceholder: false }], posts: [{ title: 'Otro', slug: 'otro', category: 'Casos de éxito' }] });
@@ -46,6 +46,11 @@ describe('blog con IA: calendario', () => {
     expect(weeklyDue(new Date('2026-12-08T12:30:00Z'), cfg, [run({ status: 'error' })]).due).toBe(true);
     expect(weeklyDue(new Date('2026-12-08T12:30:00Z'), cfg, [run({ status: 'error' }), run({ status: 'error' })]).due).toBe(false);
     expect(weeklyDue(new Date('2026-12-08T12:30:00Z'), cfg, [run({ kind: 'manual' })]).due).toBe(true); // los manuales no cuentan
+    // Los fallos de una versión anterior del generador (p. ej. «Country code EC is not supported») no agotan la semana…
+    const old = [run({ status: 'error', v: undefined }), run({ status: 'error', v: undefined })];
+    expect(weeklyDue(new Date('2026-12-08T12:30:00Z'), cfg, old)).toEqual({ due: true, week: '2026-W50' });
+    // …pero un artículo ya generado sí impide duplicarlo.
+    expect(weeklyDue(new Date('2026-12-08T12:30:00Z'), cfg, [...old, run({})]).due).toBe(false);
     expect(weeklyDue(new Date('2026-12-08T12:30:00Z'), { ...cfg, enabled: false }, []).due).toBe(false);
   });
   it('el tema pendiente se usa en su semana; luego rota la categoría usada hace más tiempo', () => {
