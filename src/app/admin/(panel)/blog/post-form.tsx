@@ -163,6 +163,16 @@ export function PostForm({ post: p }: { post: BlogPostRecord | null }) {
             <div className="flex items-baseline justify-between"><label htmlFor={f('sd')} className="label">Descripción para buscadores</label>{count(seoDesc, 160)}</div>
             <textarea id={f('sd')} name="seo_description" rows={2} value={seoDesc} onChange={(e) => setSeoDesc(e.target.value)} placeholder={autoExcerpt} className="input" />
           </div>
+          <div>
+            <label htmlFor={f('kw')} className="label">Palabras clave</label>
+            <input id={f('kw')} name="seo_keywords" defaultValue={p?.seo_keywords?.join(', ') ?? ''} maxLength={700} placeholder="energía solar industrial, ecuador, …" className="input" aria-describedby={f('kw-h')} />
+            <p id={f('kw-h')} className="mt-1 text-xs text-muted">Separadas por comas, máximo 10.</p>
+          </div>
+          <div>
+            <label htmlFor={f('an')} className="label">Firma del artículo</label>
+            <input id={f('an')} name="author_name" defaultValue={p?.author_name ?? ''} maxLength={80} placeholder={p?.author ?? 'Tu nombre'} className="input" aria-describedby={f('an-h')} />
+            <p id={f('an-h')} className="mt-1 text-xs text-muted">Opcional. Vacía: se firma con el nombre de quien lo creó.</p>
+          </div>
           <div className="rounded-xl border border-line bg-white p-4" aria-label="Vista previa en buscadores">
             <p className="truncate text-xs text-muted">energysolec.com › blog › {slugify(title) || '…'}</p>
             <p className="mt-1 truncate text-lg text-[#1a0dab]">{seoTitle || title || 'Título del artículo'}</p>

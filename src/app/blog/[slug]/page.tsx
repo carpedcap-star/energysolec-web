@@ -1,3 +1,4 @@
+import { CORPORATE_AUTHOR } from '@/lib/services/blog-ai';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!p) return {};
   const description = p.seo_description || p.excerpt;
   return {
-    title: p.seo_title || p.title, description, alternates: { canonical: `/blog/${p.slug}` },
+    title: p.seo_title || p.title, description, alternates: { canonical: `/blog/${p.slug}` }, keywords: p.keywords.length ? p.keywords.join(', ') : undefined,
     openGraph: { type: 'article', title: p.seo_title || p.title, description, publishedTime: p.published_at, images: p.cover ? [abs(p.cover)] : undefined },
   };
 }
@@ -28,7 +29,8 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
     '@context': 'https://schema.org', '@type': 'BlogPosting', headline: p.title, description: p.seo_description || p.excerpt,
     datePublished: p.published_at, inLanguage: 'es-EC', mainEntityOfPage: `${SITE.url}/blog/${p.slug}`, articleSection: p.category,
     image: p.cover ? [abs(p.cover)] : undefined,
-    author: p.author ? { '@type': 'Person', name: p.author } : { '@type': 'Organization', name: 'Energy Solutions Ecuador' },
+    keywords: p.keywords.length ? p.keywords.join(', ') : undefined,
+    author: p.author && p.author !== CORPORATE_AUTHOR ? { '@type': 'Person', name: p.author } : { '@type': 'Organization', name: 'Energy Solutions Ecuador' },
     publisher: { '@type': 'Organization', name: 'Energy Solutions Ecuador S.A.S.', logo: { '@type': 'ImageObject', url: `${SITE.url}/brand/logo.png` } },
   };
   return (

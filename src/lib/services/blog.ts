@@ -24,7 +24,8 @@ export function excerptOf(p: Pick<BlogPostRecord, 'excerpt' | 'body_md'>, max = 
 
 export const toPublicPost = (r: BlogPostRecord): BlogPost => ({
   slug: r.slug, title: r.title, excerpt: excerptOf(r), body_md: r.body_md, category: r.category, cover: r.cover?.url ?? null,
-  author: r.author, published_at: r.published_at!, seo_title: r.seo_title, seo_description: r.seo_description,
+  author: r.author_name || r.author, published_at: r.published_at!, seo_title: r.seo_title, seo_description: r.seo_description,
+  keywords: r.seo_keywords ?? [],
 });
 
 // Fechas: <input type="datetime-local"> en hora de Ecuador continental (UTC−5, sin horario de verano).
@@ -46,6 +47,8 @@ export const PostSchema = z.object({
   category: z.enum(CATEGORY_NAMES, { message: 'Elige una categoría' }),
   seo_title: z.string().trim().max(60, 'Título para buscadores: máximo 60 caracteres').nullable(),
   seo_description: z.string().trim().max(160, 'Descripción para buscadores: máximo 160 caracteres').nullable(),
+  seo_keywords: z.array(z.string().trim().min(1).max(60, 'Cada palabra clave: máximo 60 caracteres')).max(10, 'Máximo 10 palabras clave').default([]),
+  author_name: z.string().trim().max(80, 'Firma: máximo 80 caracteres').nullable().default(null),
   published: z.boolean(),
   published_at: z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Fecha de publicación no válida').nullable(),
   cover_id: z.string().min(1).max(64).nullable(),
@@ -68,6 +71,8 @@ export function parsePostForm(fd: FormData, now = new Date()): { data: BlogPostI
     category: str(fd, 'category'),
     seo_title: str(fd, 'seo_title') || null,
     seo_description: str(fd, 'seo_description') || null,
+    seo_keywords: [...new Set(str(fd, 'seo_keywords').split(',').map((k) => k.trim().toLowerCase()).filter(Boolean))],
+    author_name: str(fd, 'author_name') || null,
     published,
     published_at: when ? fromLocalInput(when) : published ? now.toISOString() : null,
     cover_id: str(fd, 'cover_id') || null,

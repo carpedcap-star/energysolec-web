@@ -6,13 +6,16 @@ import { SITE } from '../site';
 import { afterFailure, billPurgeBefore, buildDigests, digestEmail, isExpired } from './followup';
 import { deliverEmail, emailProviderConfigured, sendEmail } from './messaging';
 import { salesNotifyEmail } from '../site-settings';
+import { runWeeklyBlog } from './blog-generator';
 
 /**
  * Tareas programadas. Las ejecuta /api/cron (Vercel Cron u otro programador) y el botón del panel (/admin/mensajes).
  * Cada tarea es independiente: si una falla, las demás corren igual. El resumen solo lleva conteos.
  */
-export const JOBS = ['mensajes', 'recordatorios', 'depuracion', 'fuentes'] as const;
+export const JOBS = ['mensajes', 'recordatorios', 'depuracion', 'fuentes', 'blog'] as const;
 export type Job = (typeof JOBS)[number];
+/** Tareas de la ejecución diaria. «blog» tiene su propia revisión horaria (vercel.json): solo genera el día y la hora configurados. */
+export const DAILY_JOBS: readonly Job[] = ['mensajes', 'recordatorios', 'depuracion', 'fuentes'];
 type Summary = Record<string, number | string>;
 
 /** Reintenta los correos en cola cuyo turno llegó. Sin proveedor de correo no hace nada (no gasta intentos). */
@@ -98,9 +101,9 @@ async function verifySources(): Promise<Summary> {
   return { fuentes_ok: r.length - bad.length, fuentes_con_falla: bad.length, ...(bad.length ? { detalle: bad.map((x) => `${x.source}: ${x.error}`).join(' | ').slice(0, 300) } : {}) };
 }
 
-const RUN: Record<Job, () => Promise<Summary>> = { mensajes: retryMessages, recordatorios: sendReminders, depuracion: purge, fuentes: verifySources };
+const RUN: Record<Job, () => Promise<Summary>> = { mensajes: retryMessages, recordatorios: sendReminders, depuracion: purge, fuentes: verifySources, blog: () => runWeeklyBlog() };
 
-export async function runJobs(trigger: 'cron' | 'panel', actor: string | null, jobs: readonly Job[] = JOBS) {
+export async function runJobs(trigger: 'cron' | 'panel', actor: string | null, jobs: readonly Job[] = DAILY_JOBS) {
   const store = getStore();
   const id = await store.startCronRun(trigger, actor);
   const summary: Record<string, unknown> = {};

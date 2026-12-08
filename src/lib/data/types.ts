@@ -197,10 +197,12 @@ export type ContentBlockRow = { page: string; slot: string; data: unknown; is_pl
 /** Artículo del blog para lo público (solo publicados con fecha cumplida). */
 export type BlogPost = {
   slug: string; title: string; excerpt: string; body_md: string; category: string; cover: string | null;
-  author: string | null; published_at: string; seo_title: string | null; seo_description: string | null;
+  author: string | null; published_at: string; seo_title: string | null; seo_description: string | null; keywords: string[];
 };
-export type BlogPostRecord = Omit<BlogPost, 'cover' | 'published_at' | 'excerpt'> & {
+/** `author` es el nombre del usuario que lo creó; `author_name` (firma corporativa), si existe, es lo que ve el público. */
+export type BlogPostRecord = Omit<BlogPost, 'cover' | 'published_at' | 'excerpt' | 'keywords'> & {
   id: string; excerpt: string | null; cover: MediaRef | null; published: boolean; published_at: string | null; author_id: string | null;
+  seo_keywords: string[]; author_name: string | null;
 };
 export type BlogPostInput = Omit<BlogPostRecord, 'id' | 'cover' | 'author' | 'author_id'> & { id?: string; cover_id: string | null };
 

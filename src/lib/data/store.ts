@@ -264,7 +264,7 @@ function devBrandRecord(db: DevDb, b: DevBrand): BrandRecord {
 }
 const devPostRecord = (db: DevDb, p: DevPost): BlogPostRecord => {
   const { cover_id, ...rest } = p;
-  return { ...rest, cover: cover_id ? devMediaRef(db, cover_id) : null };
+  return { ...rest, seo_keywords: rest.seo_keywords ?? [], author_name: rest.author_name ?? null, cover: cover_id ? devMediaRef(db, cover_id) : null };
 };
 const byDateDesc = (a: { published_at: string | null }, b: { published_at: string | null }) => (b.published_at ?? '').localeCompare(a.published_at ?? '');
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -843,13 +843,15 @@ const mapRecord = (p: any, media: Map<string, MediaRef>): ProductRecord => ({
   datasheet: p.datasheet ? media.get(p.datasheet) ?? null : null,
 });
 async function mapProducts(rows: any[], tier?: PriceTier) { const m = await mediaMap(mediaIdsOf(rows)); return rows.map((r) => mapProduct(r, m, tier)); }
-const POST_SELECT = 'id, slug, title, excerpt, body_md, category, cover, author_id, published, published_at, seo_title, seo_description, profiles(full_name)';
+// `*`: seo_keywords y author_name (migración 0013) se leen si existen; sin ellas el blog sigue funcionando.
+const POST_SELECT = '*, profiles(full_name)';
 async function mapPostRecords(rows: any[]): Promise<BlogPostRecord[]> {
   const media = await mediaMap(rows.map((r) => r.cover).filter(Boolean));
   return rows.map((r) => ({
     id: r.id, slug: r.slug, title: r.title, excerpt: r.excerpt ?? null, body_md: r.body_md, category: r.category,
     cover: r.cover ? media.get(r.cover) ?? null : null, author_id: r.author_id ?? null, author: r.profiles?.full_name ?? null,
     published: r.published, published_at: r.published_at ?? null, seo_title: r.seo_title ?? null, seo_description: r.seo_description ?? null,
+    seo_keywords: Array.isArray(r.seo_keywords) ? r.seo_keywords : [], author_name: r.author_name ?? null,
   }));
 }
 const BRAND_SELECT = '*, brand_assets(id, kind, title, media_id, url, sort)';
@@ -1242,7 +1244,14 @@ return {
     const c = sb();
     const { id, cover_id, ...rest } = input;
     const row = { ...rest, cover: cover_id, ...(id ? {} : { author_id: isUuid(author.id) ? author.id : null }) };
-    const r = id ? await c.from('blog_posts').update(row).eq('id', id).select('id').maybeSingle() : await c.from('blog_posts').insert(row).select('id').single();
+    const write = (x: object) => (id ? c.from('blog_posts').update(x).eq('id', id).select('id').maybeSingle() : c.from('blog_posts').insert(x).select('id').single());
+    let r = await write(row);
+    // Base sin la migración 0013: se guarda sin palabras clave ni firma (se aplica con el parche 06).
+    if (r.error && /seo_keywords|author_name/.test(r.error.message) && (r.error.code === 'PGRST204' || r.error.code === '42703')) {
+      console.warn('[blog] falta la migración 0013: se guarda sin palabras clave ni firma');
+      const { seo_keywords: _k, author_name: _a, ...old } = row;
+      r = await write(old);
+    }
     if (r.error) throw new Error(r.error.code === '23505' ? 'Ya existe otro artículo con esa URL.' : r.error.message);
     if (!r.data) throw new Error('Artículo no encontrado.');
     return (r.data as { id: string }).id;

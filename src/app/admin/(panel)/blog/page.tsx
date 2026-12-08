@@ -19,7 +19,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
           <h1 className="text-2xl font-bold">Blog</h1>
           <p className="mt-1 text-sm text-muted">Guías, noticias y casos de éxito. Los programados se publican solos en su fecha.</p>
         </div>
-        <Link href="/admin/blog/nuevo" className="btn-dark">Nuevo artículo</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/blog/automatizacion" className="btn-ghost">Automatización</Link>
+          <Link href="/admin/blog/generar" className="btn-ghost">Generar artículo con IA</Link>
+          <Link href="/admin/blog/nuevo" className="btn-dark">Nuevo artículo</Link>
+        </div>
       </div>
       {eliminado && <p role="status" className="mt-4 rounded-xl bg-green-50 px-4 py-2 text-sm text-green-800">Artículo «{eliminado}» eliminado.</p>}
       <ul className="card mt-6 divide-y divide-line">

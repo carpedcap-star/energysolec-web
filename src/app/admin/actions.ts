@@ -20,6 +20,8 @@ import { findBlock, parseBlockForm } from '@/content/blocks';
 import { parseBrandForm } from '@/lib/services/brands';
 import { parseServiceForm } from '@/lib/services/service-catalog';
 import { parsePostForm } from '@/lib/services/blog';
+import { LENGTHS, parseConfigForm, topicById, weekKey, type Length } from '@/lib/services/blog-ai';
+import { generateArticle, loadBlogAi, runWeeklyBlog } from '@/lib/services/blog-generator';
 import { SERVICES } from '@/content/segments';
 import { canTransition, requiresApprover, ReviewSchema, tierLabel, TRADE_STATUS } from '@/lib/services/trade';
 import { sendTradeAccessEmail, tradeAccessUrl } from '@/lib/services/trade-mail';
@@ -493,6 +495,47 @@ export async function deletePostAction(id: string, _: unknown, _fd: FormData): P
   try { await getStoreAs(staff.id).deletePost(id); } catch (e) { return { error: (e as Error).message }; }
   revalidateBlog(prev.slug);
   redirect(`/admin/blog?eliminado=${encodeURIComponent(prev.title)}`);
+}
+
+// ---------------------------------------------------------------- Blog con IA
+/** Genera un borrador con IA (nunca se publica solo desde aquí) y abre su edición. */
+export async function generatePostAction(_: unknown, fd: FormData): Promise<{ error?: string }> {
+  const staff = await requireStaff('blog');
+  if (!(await guard(`blog_ai:${staff.id}`, 6, 3600))) return { error: 'Generaste varios artículos en la última hora. Espera un momento para controlar el consumo.' };
+  const topic = topicById(String(fd.get('topic') ?? ''));
+  if (!topic) return { error: 'Elige una categoría de contenido.' };
+  const subject = String(fd.get('subject') ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || null;
+  if (subject && subject.length < 5) return { error: 'Describe el tema con un poco más de detalle.' };
+  const length = String(fd.get('length') ?? '') as Length;
+  if (!(length in LENGTHS)) return { error: 'Elige la extensión del artículo.' };
+  const r = await generateArticle({
+    kind: 'manual', week: weekKey(new Date()), topic: topic.id, subject, length, autoPublish: false,
+    projects: fd.getAll('projects').map(String).slice(0, 20), brands: fd.getAll('brands').map(String).slice(0, 20), actor: { id: staff.id, name: staff.full_name },
+  });
+  if (!r.ok) return { error: r.error };
+  redirect(`/admin/blog/${r.postId}?generado=1`);
+}
+
+export async function saveBlogAiConfigAction(_: unknown, fd: FormData): Promise<{ error?: string; ok?: boolean }> {
+  const staff = await requireStaff('blog');
+  const store = getStoreAs(staff.id);
+  const { config } = await loadBlogAi(store);
+  const parsed = parseConfigForm(fd, config);
+  if ('error' in parsed) return { error: parsed.error };
+  await store.saveSetting('blog_ai', parsed.data, staff.id);
+  revalidatePath('/admin/blog/automatizacion');
+  return { ok: true };
+}
+
+/** «Generar ahora el artículo de esta semana»: respeta la regla de uno por semana y el tope mensual. */
+export async function runWeeklyBlogNowAction(_: unknown, _fd: FormData): Promise<{ error?: string; ok?: string }> {
+  const staff = await requireStaff('blog');
+  if (!(await guard(`blog_ai_week:${staff.id}`, 4, 3600))) return { error: 'Espera unos minutos antes de volver a intentarlo.' };
+  const r = await runWeeklyBlog(new Date(), { force: true, actor: { id: staff.id, name: staff.full_name } });
+  revalidatePath('/admin/blog'); revalidatePath('/admin/blog/automatizacion');
+  if ('error' in r) return { error: String(r.error) };
+  if ('omitido' in r) return { error: `No se generó: ${r.omitido}.` };
+  return { ok: `Artículo «${r.generado}» guardado como ${r.estado}.` };
 }
 
 /** Imagen dentro del artículo: se sube y se devuelve su URL para insertarla en el Markdown. */

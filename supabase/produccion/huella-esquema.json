@@ -343,7 +343,7 @@
  "tablas": {
   "audit_log": "r | rls=true | anon=siud | columnas=bff4d69bca3c508c86b577851f650f2c",
   "bill_uploads": "r | rls=true | anon=siud | columnas=081ebb8f0309b2346e40391c6e75bb62",
-  "blog_posts": "r | rls=true | anon=siud | columnas=20c7085eff6de00c054023ca67ad2026",
+  "blog_posts": "r | rls=true | anon=siud | columnas=93636f5a325057efbdb015a6595cb81a",
   "brand_assets": "r | rls=true | anon=siud | columnas=20b5771c6d25cb3d52603f294fa0738f",
   "brands": "r | rls=true | anon=iud | columnas=1a3edc43342b1b1d1e7721470a4efe41",
   "brands_public": "v | rls=false | anon=siud | columnas=5f5c1e55029c7424035b6e974ef69cb2",

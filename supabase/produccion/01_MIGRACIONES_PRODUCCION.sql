@@ -1,6 +1,6 @@
 -- =====================================================================================================
 -- 01_MIGRACIONES_PRODUCCION.sql — Energy Solutions Ecuador · energysolec-web
--- Migraciones 0001 a 0012 consolidadas en su orden, para el SQL Editor de Supabase.
+-- Migraciones 0001 a 0013 consolidadas en su orden, para el SQL Editor de Supabase.
 -- ARCHIVO GENERADO por scripts/generar-sql-produccion.mjs desde supabase/migrations/: no lo edites a mano.
 --
 -- · Se ejecuta UNA sola vez, sobre un proyecto recién creado. Si la base ya tiene el esquema, se detiene sin
@@ -1230,6 +1230,21 @@ alter table public.brands add column if not exists product_image_alt text;
 grant select (product_image, product_image_alt) on public.brands to anon, authenticated;
 
 -- ─────────────────────────────────────────────────────────────────────────────────────────────────────
+-- 0013_blog_ai.sql
+-- ─────────────────────────────────────────────────────────────────────────────────────────────────────
+-- =====================================================================
+-- 0013 · Blog: palabras clave SEO y firma corporativa (artículos generados con IA)
+--
+-- seo_keywords: palabras clave del artículo (metadatos y JSON-LD). author_name: firma pública
+-- (p. ej. «Equipo editorial de Energy Solutions Ecuador»); si es null se muestra el autor del panel.
+-- La configuración y el historial de la generación con IA viven en site_settings ('blog_ai',
+-- 'blog_ai_runs'), que es privada (pub_read de site_settings no incluye esas claves).
+-- Idempotente (solo ALTER … ADD COLUMN IF NOT EXISTS): llega a producción con el parche 06.
+-- =====================================================================
+alter table public.blog_posts add column if not exists seo_keywords text[] not null default '{}';
+alter table public.blog_posts add column if not exists author_name text;
+
+-- ─────────────────────────────────────────────────────────────────────────────────────────────────────
 -- Registro de migraciones (mismo formato que usa la CLI de Supabase)
 -- ─────────────────────────────────────────────────────────────────────────────────────────────────────
 create schema if not exists supabase_migrations;
@@ -1246,7 +1261,8 @@ insert into supabase_migrations.schema_migrations (version, name) values
   ('0009', 'industrial_requests'),
   ('0010', 'server_actor'),
   ('0011', 'function_privileges'),
-  ('0012', 'brand_product_image')
+  ('0012', 'brand_product_image'),
+  ('0013', 'blog_ai')
 on conflict (version) do nothing;
 
 commit;
