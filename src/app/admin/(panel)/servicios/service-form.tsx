@@ -1,4 +1,5 @@
 'use client';
+import { optimizeSiteImage } from '@/lib/shrink-image';
 import { useActionState, useEffect, useId, useRef, useState, startTransition } from 'react';
 import { saveServiceAction } from '../../actions';
 import type { MediaRef, ServiceRecord } from '@/lib/data/types';
@@ -82,11 +83,14 @@ export function ServiceForm({ service: s }: { service: ServiceRecord | null }) {
           ) : <p className="text-sm text-muted">Sin imagen.</p>}
           <div className="min-w-[14rem] flex-1">
             <label htmlFor={f('cover')} className="label">{cover || newCover ? 'Reemplazar imagen' : 'Cargar imagen'}</label>
-            <input id={f('cover')} type="file" accept="image/jpeg,image/png,image/webp" className={FILE_INPUT} onChange={(e) => {
+            <input id={f('cover')} type="file" accept="image/jpeg,image/png,image/webp" className={FILE_INPUT} onChange={async (e) => {
               const x = e.target.files?.[0]; e.target.value = '';
               if (!x) return;
-              if (!/^image\/(jpeg|png|webp)$/.test(x.type) || x.size > UPLOAD_LIMITS.image) return setClientError(`"${x.name}": usa JPG, PNG o WebP de hasta ${mb(UPLOAD_LIMITS.image)}.`);
-              setClientError(''); if (newCover) URL.revokeObjectURL(newCover.url); setNewCover({ file: x, url: URL.createObjectURL(x) });
+              if (!/^image\/(jpeg|png|webp)$/.test(x.type)) return setClientError(`"${x.name}": usa JPG, PNG o WebP.`);
+              // Optimizada en el navegador (WebP, máx. 2000 px) antes de subirla.
+              const opt = await optimizeSiteImage(x, UPLOAD_LIMITS.image);
+              if (!opt) return setClientError(`"${x.name}": aun optimizada supera ${mb(UPLOAD_LIMITS.image)}. Usa una foto más liviana.`);
+              setClientError(''); if (newCover) URL.revokeObjectURL(newCover.url); setNewCover({ file: opt, url: URL.createObjectURL(opt) });
             }} />
           </div>
         </div>

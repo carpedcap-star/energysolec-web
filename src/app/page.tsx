@@ -8,6 +8,9 @@ import { ProjectShowcase } from '@/components/project-card';
 import { BrandWall } from '@/components/brand-wall';
 import { getBlock } from '@/lib/content';
 import { HeroBackdrop, HeroSparks } from '@/components/hero-backdrop';
+import { PhotoLayers } from '@/components/photo-card';
+import { PointerGlow } from '@/components/pointer-glow';
+import { ILLUSTRATIONS, photoPicker, photoPool } from '@/lib/services/visuals';
 
 export const revalidate = 300;
 
@@ -25,6 +28,15 @@ export default async function Home() {
   const CALC_ICONS = [IconPanel, IconChart, IconShield];
   const verified = stats.filter((s) => s.verified);
   // Destacados primero; si Gerencia aún no marca ninguno, los publicados de mayor potencia.
+  // Fotos de fondo: la cargada en el panel; si no, una foto real de un proyecto publicado (sin repetir); si no, una ilustración.
+  const take = photoPicker(photoPool(projects));
+  const segPhotos = SEGMENTS.map((s) => take(segs.image(`image_${s.slug}`)?.url, photoPool(projects, s.slug)) ?? ILLUSTRATIONS[s.slug]);
+  const benefitPhotos = [
+    benefits.image('image1')?.url ?? ILLUSTRATIONS.monitoreo,
+    benefits.image('image2')?.url ?? ILLUSTRATIONS.baterias,
+    take(benefits.image('image3')?.url, photoPool(projects, 'industrial')) ?? take(),
+    take(benefits.image('image4')?.url) ?? ILLUSTRATIONS.comercial,
+  ];
   const featured = (projects.some((p) => p.featured) ? projects.filter((p) => p.featured) : [...projects].sort((a, b) => (b.capacity_kwp ?? 0) - (a.capacity_kwp ?? 0))).slice(0, 3);
 
   return (
@@ -76,46 +88,63 @@ export default async function Home() {
         </section>
       )}
 
-      {/* UNIDADES DE NEGOCIO */}
-      <section id="soluciones" className="container-site scroll-mt-20 py-20 lg:py-24">
-        <div data-reveal className="max-w-3xl">
-          <p className="eyebrow">{segs.text('eyebrow')}</p>
-          <h2 className="font-display mt-3 text-3xl font-bold sm:text-4xl lg:text-5xl">{segs.text('title')}</h2>
+      {/* UNIDADES DE NEGOCIO — tarjetas fotográficas completas; toda la tarjeta es el enlace */}
+      <PointerGlow />
+      <section id="soluciones" className="container-site scroll-mt-20 py-16 lg:py-20">
+        <div data-reveal className="flex flex-wrap items-end justify-between gap-4">
+          <div className="max-w-3xl">
+            <p className="eyebrow">{segs.text('eyebrow')}</p>
+            <h2 className="font-display mt-3 text-3xl font-bold sm:text-4xl lg:text-5xl">{segs.text('title')}</h2>
+          </div>
         </div>
-        <div className="mt-12 grid gap-5 md:grid-cols-3">
+        <div className="mt-10 grid gap-5 md:grid-cols-3">
           {SEGMENTS.map((s, i) => {
             const Icon = SEG_ICON[s.slug];
             return (
-              <Link data-reveal data-reveal-delay={String(i * 0.08)} key={s.slug} href={`/soluciones/${s.slug}`} className={`group relative flex min-h-[340px] flex-col overflow-hidden rounded-3xl p-8 transition hover:-translate-y-1 ${i === 2 ? 'bg-brand-dark text-white' : 'card'}`}>
-                <Icon className={`h-10 w-10 ${i === 2 ? 'text-brand' : 'text-brand-accent'}`} />
-                <p className={`mt-8 text-xs font-semibold uppercase tracking-[0.18em] ${i === 2 ? 'text-white/55' : 'text-muted'}`}>Energy Solutions</p>
-                <h3 className="font-display mt-1 text-3xl font-extrabold">{s.name}</h3>
-                <p className={`mt-4 text-base leading-relaxed ${i === 2 ? 'text-white/75' : 'text-muted'}`}>{segBlocks[i].text('lead')}</p>
-                <span className="mt-auto inline-flex items-center gap-2 pt-8 text-[15px] font-semibold">Ver soluciones <IconArrow className="h-4 w-4 transition group-hover:translate-x-1" /></span>
-                <span className="absolute inset-x-0 bottom-0 h-1 origin-left scale-x-0 bg-brand transition group-hover:scale-x-100" />
-              </Link>
+              <div key={s.slug} data-reveal data-reveal-delay={String(i * 0.08)} className="min-w-0">
+                <Link href={`/soluciones/${s.slug}`} className="photo-card flex h-full min-h-[400px] flex-col rounded-3xl bg-brand-dark p-7 text-white shadow-lg shadow-brand-dark/10 sm:min-h-[440px] sm:p-8 lg:min-h-[500px]">
+                  <PhotoLayers src={segPhotos[i]} sizes="(min-width: 768px) 33vw, 100vw" />
+                  <span className="grid h-12 w-12 place-items-center rounded-2xl border border-white/20 bg-white/10 backdrop-blur-sm"><Icon className="h-6 w-6 text-brand" /></span>
+                  <div className="mt-auto pt-16">
+                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/70">Energy Solutions</p>
+                    <h3 className="font-display mt-1 text-3xl font-extrabold [overflow-wrap:anywhere] sm:text-[2rem]">{s.name}</h3>
+                    <p className="mt-3 text-[15px] leading-relaxed text-white/85">{segBlocks[i].text('lead')}</p>
+                    <span className="mt-6 inline-flex items-center gap-3 text-[15px] font-semibold">
+                      Ver soluciones
+                      <span className="photo-card__arrow grid h-10 w-10 place-items-center rounded-full border border-white/35 bg-white/10 backdrop-blur-sm"><IconArrow className="h-4 w-4" /></span>
+                    </span>
+                  </div>
+                  <span aria-hidden className="photo-card__line absolute inset-x-0 bottom-0 h-1 bg-brand" />
+                </Link>
+              </div>
             );
           })}
         </div>
       </section>
 
-      {/* BENEFICIOS */}
-      <section className="bg-white py-20 lg:py-24">
-        <div className="container-site grid gap-12 lg:grid-cols-[1fr_1.3fr] lg:items-center">
-          <div data-reveal>
+      {/* POR QUÉ ENERGY SOLUTIONS — cuatro recuadros con foto interpretativa */}
+      <section className="bg-white py-16 lg:py-20">
+        <div className="container-site grid gap-10 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.5fr)] lg:items-center lg:gap-14">
+          <div data-reveal className="min-w-0">
             <p className="eyebrow">{benefits.text('eyebrow')}</p>
             <h2 className="font-display mt-3 text-3xl font-bold sm:text-4xl">{benefits.text('title')}</h2>
             <p className="mt-5 whitespace-pre-line text-lg leading-relaxed text-muted">{benefits.text('text')}</p>
-            <Link href="/nosotros" className="btn-ghost mt-8">Conoce la empresa</Link>
+            <Link href="/nosotros" className="btn-ghost mt-8">Conoce la empresa <IconArrow className="h-4 w-4" /></Link>
           </div>
-          <div className="grid gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-2">
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             {benefits.items('items').map((it, i) => {
               const Icon = BENEFIT_ICONS[i % BENEFIT_ICONS.length];
               return (
-                <div key={i} data-reveal data-reveal-delay={String(i * 0.07)} className="bg-white p-7 transition hover:bg-surface">
-                  <Icon className="h-7 w-7 text-brand-accent" />
-                  <p className="mt-5 text-lg font-semibold">{it.title}</p>
-                  <p className="mt-2 text-[15px] leading-relaxed text-muted">{it.text}</p>
+                <div key={i} data-reveal data-reveal-delay={String(i * 0.07)} className="min-w-0">
+                  <div className="photo-card flex h-full min-h-[230px] flex-col rounded-2xl bg-brand-dark p-6 text-white sm:min-h-[260px]">
+                    <PhotoLayers src={benefitPhotos[i]} sizes="(min-width: 1024px) 30vw, (min-width: 640px) 50vw, 100vw" />
+                    <span className="grid h-11 w-11 place-items-center rounded-xl border border-white/20 bg-white/10 backdrop-blur-sm"><Icon className="h-5 w-5 text-brand" /></span>
+                    <div className="mt-auto pt-10">
+                      <p className="text-lg font-semibold">{it.title}</p>
+                      <p className="mt-1.5 text-[15px] leading-relaxed text-white/80">{it.text}</p>
+                    </div>
+                    <span aria-hidden className="photo-card__line absolute inset-x-0 bottom-0 h-0.5 bg-brand" />
+                  </div>
                 </div>
               );
             })}
@@ -125,7 +154,7 @@ export default async function Home() {
 
       {/* PROYECTOS — solo publicados y con lo autorizado por cada cliente (toPublicProject) */}
       {featured.length > 0 && (
-        <section className="bg-surface py-20 lg:py-24">
+        <section className="bg-surface py-16 lg:py-20">
           <div className="container-site">
             <div data-reveal className="flex flex-wrap items-end justify-between gap-6">
               <div className="max-w-2xl"><p className="eyebrow">Proyectos</p><h2 className="font-display mt-3 text-3xl font-bold sm:text-4xl lg:text-5xl">Proyectos ejecutados en Ecuador</h2><p className="mt-4 text-lg text-muted">Sistemas diseñados, instalados y puestos en marcha por nuestro equipo.</p></div>
@@ -138,7 +167,7 @@ export default async function Home() {
 
       {/* MARCAS — agrupadas por aplicación; «alianza acreditada» solo con respaldo vigente (toPublicBrand) */}
       {brands.length > 0 && (
-        <section className="border-y border-line bg-white py-20">
+        <section className="border-y border-line bg-white py-16 lg:py-20">
           <div className="container-site grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,2fr)]">
             <div data-reveal>
               <p className="eyebrow">Marcas y tecnología</p>
@@ -152,7 +181,7 @@ export default async function Home() {
       )}
 
       {/* CTA */}
-      <section className="container-site py-20 lg:py-24">
+      <section className="container-site py-16 lg:py-20">
         <div data-reveal className="relative overflow-hidden rounded-[2rem] bg-brand p-8 sm:p-14 lg:p-16">
           <IconCalc className="absolute -right-6 -top-6 h-48 w-48 text-brand-dark/10" />
           <h2 className="font-display max-w-2xl text-3xl font-extrabold text-brand-dark sm:text-5xl">{cta.text('title')}</h2>

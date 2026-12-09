@@ -1,15 +1,25 @@
 import type React from 'react';
+import Image from 'next/image';
 import { HeroBackdrop } from './hero-backdrop';
+import { Parallax } from './parallax';
 
 /**
  * Encabezado oscuro de las páginas internas, con el mismo fondo de paneles y pulsos de luz de la portada.
  * `aside` ocupa la columna derecha en escritorio. El encabezado del sitio se vuelve transparente sobre él
  * (rutas en DARK_HERO_PATHS de header.tsx).
  */
-export function PageHero({ eyebrow, title, lead, children, aside }: { eyebrow: string; title: React.ReactNode; lead?: React.ReactNode; children?: React.ReactNode; aside?: React.ReactNode }) {
+export function PageHero({ eyebrow, title, lead, children, aside, image }: { eyebrow: string; title: React.ReactNode; lead?: React.ReactNode; children?: React.ReactNode; aside?: React.ReactNode;
+  /** Foto panorámica opcional (con parallax sutil en escritorio); sin ella, el fondo gráfico. */
+  image?: string | null }) {
   return (
     <section className="relative isolate overflow-hidden bg-brand-dark text-white">
-      <HeroBackdrop />
+      {image ? (
+        <>
+          <Parallax><Image src={image} alt="" fill priority sizes="100vw" className="object-cover" /></Parallax>
+          <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-brand-dark via-brand-dark/80 to-brand-dark/35" />
+          <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-brand-dark to-transparent" />
+        </>
+      ) : <HeroBackdrop />}
       <div className={`container-site grid gap-10 pb-14 pt-32 lg:pb-16 lg:pt-36 ${aside ? 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center xl:gap-14' : ''}`}>
         <div className="reveal min-w-0">
           <p className="eyebrow !text-brand">{eyebrow}</p>

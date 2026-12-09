@@ -18,3 +18,13 @@ export async function shrinkImage(file: File, { maxPx = 2000, type = 'image/jpeg
     return out ?? file;
   } catch { return file; }
 }
+
+/**
+ * Foto del sitio lista para subir: WebP de máx. 2000 px (como en proyectos). Devuelve null si aun así supera `maxBytes`.
+ * Acepta originales grandes (p. ej. 15 MB de una cámara): el límite se comprueba después de optimizar.
+ */
+export async function optimizeSiteImage(x: File, maxBytes: number): Promise<File | null> {
+  const blob = await shrinkImage(x, { maxPx: 2000, type: 'image/webp', quality: 0.82, minBytes: 0 });
+  const file = blob === x ? x : new File([blob], x.name.replace(/\.[^.]+$/, '') + (blob.type === 'image/webp' ? '.webp' : blob.type === 'image/png' ? '.png' : '.jpg'), { type: blob.type });
+  return file.size <= maxBytes ? file : null;
+}

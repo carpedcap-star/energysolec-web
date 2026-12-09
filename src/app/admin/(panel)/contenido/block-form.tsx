@@ -3,7 +3,8 @@ import { useActionState, useEffect, useId, useRef, useState, startTransition } f
 import { resetContentBlockAction, saveContentBlockAction } from '../../actions';
 import type { BlockData, BlockDef, FieldSpec, ItemsField, TextField } from '@/content/blocks';
 import type { MediaRef } from '@/lib/data/types';
-import { UPLOAD_LIMITS } from '@/lib/services/catalog';
+import { MAX_ACTION_BODY, UPLOAD_LIMITS } from '@/lib/services/catalog';
+import { optimizeSiteImage } from '@/lib/shrink-image';
 import { FILE_INPUT, IconBtn, mb, Section } from '../form-ui';
 
 type Props = { def: BlockDef; data: BlockData; media: Record<string, MediaRef>; hasRow: boolean; isPlaceholder: boolean; published: boolean };
@@ -20,6 +21,8 @@ export function BlockForm({ def, data, media, hasRow, isPlaceholder, published }
   function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setClientError('');
+    const total = Object.values(files).reduce((a, v) => a + (v?.file.size ?? 0), 0);
+    if (total > MAX_ACTION_BODY) return setClientError(`Las imágenes nuevas suman ${mb(total)} y el máximo por guardado es ${mb(MAX_ACTION_BODY)}: guarda algunas primero y luego el resto.`);
     const fd = new FormData(e.currentTarget);
     for (const [k, v] of Object.entries(files)) if (v) fd.append(`${k}__file`, v.file);
     startTransition(() => dispatch(fd));
@@ -139,6 +142,7 @@ function ImageInput({ f, id, current, file, setFile, onError, hint }: {
   setFile: (v: { file: File; url: string } | null) => void; onError: (m: string) => void; hint: React.ReactNode;
 }) {
   const [kept, setKept] = useState(current);
+  const [busy, setBusy] = useState(false);
   const shown = file?.url ?? kept?.url;
   return (
     <div>
@@ -154,13 +158,19 @@ function ImageInput({ f, id, current, file, setFile, onError, hint }: {
         </div>
       ) : <p className="text-sm text-muted">Sin imagen.</p>}
       <label htmlFor={id} className="label mt-3">{shown ? 'Reemplazar imagen' : 'Cargar imagen'}</label>
-      <input id={id} type="file" accept="image/jpeg,image/png,image/webp" className={FILE_INPUT} aria-describedby={f.hint ? `${id}-hint` : undefined}
-        onChange={(e) => {
+      <input id={id} type="file" accept="image/jpeg,image/png,image/webp" className={FILE_INPUT} aria-describedby={f.hint ? `${id}-hint` : undefined} disabled={busy}
+        onChange={async (e) => {
           const x = e.target.files?.[0]; e.target.value = '';
           if (!x) return;
-          if (!/^image\/(jpeg|png|webp)$/.test(x.type) || x.size > UPLOAD_LIMITS.image) return onError(`"${x.name}": usa JPG, PNG o WebP de hasta ${mb(UPLOAD_LIMITS.image)}.`);
-          onError(''); if (file) URL.revokeObjectURL(file.url); setFile({ file: x, url: URL.createObjectURL(x) });
+          if (!/^image\/(jpeg|png|webp)$/.test(x.type)) return onError(`"${x.name}": usa JPG, PNG o WebP.`);
+          // Se optimiza en el navegador (WebP, máx. 2000 px) antes de subirla, como las fotos de proyectos.
+          setBusy(true);
+          const opt = await optimizeSiteImage(x, UPLOAD_LIMITS.image);
+          setBusy(false);
+          if (!opt) return onError(`"${x.name}": aun optimizada supera ${mb(UPLOAD_LIMITS.image)}. Usa una foto más liviana.`);
+          onError(''); if (file) URL.revokeObjectURL(file.url); setFile({ file: opt, url: URL.createObjectURL(opt) });
         }} />
+      {busy && <p className="mt-1 text-xs text-muted" aria-live="polite">Optimizando la imagen…</p>}
       {hint}
     </div>
   );

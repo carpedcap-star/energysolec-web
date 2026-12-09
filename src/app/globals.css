@@ -102,3 +102,45 @@ html.js-reveal .sc-chart .sc-solar { transition: transform 1.2s cubic-bezier(.2,
 html.js-reveal .epc-steps:not([data-revealed]) .epc-line { transform: scaleX(0); }
 @media (prefers-reduced-motion: reduce) { .battery-fill { animation: none; height: 70%; } .epc-line { transition: none; transform: none !important; } }
 @media (max-width: 640px) { .ef-label { font-size: 24px; } }
+
+/* Tarjetas fotográficas (components/photo-card.tsx): zoom de la foto, luz que sigue al puntero, profundidad y flecha.
+   Los efectos de hover solo en dispositivos con puntero real (en táctil no quedan «pegados»); en táctil, respuesta al tocar.
+   Transiciones de 250–400 ms; con prefers-reduced-motion no hay movimiento. */
+.photo-card { position: relative; isolation: isolate; overflow: hidden; -webkit-tap-highlight-color: transparent;
+  transition: transform .35s cubic-bezier(.2,.7,.2,1), box-shadow .35s cubic-bezier(.2,.7,.2,1); }
+.photo-card__img { transition: transform .4s cubic-bezier(.2,.7,.2,1), filter .4s ease; }
+.photo-card__glow { pointer-events: none; opacity: 0; transition: opacity .35s ease;
+  background: radial-gradient(60% 55% at var(--gx, 70%) var(--gy, 20%), rgb(var(--brand) / .22), transparent 70%); mix-blend-mode: screen; }
+.photo-card__arrow { transition: transform .3s cubic-bezier(.2,.7,.2,1), background-color .3s ease, color .3s ease, border-color .3s ease; }
+.photo-card__line { transform: scaleX(0); transform-origin: left; transition: transform .4s cubic-bezier(.2,.7,.2,1); }
+@media (hover: hover) {
+  .photo-card:hover { transform: translateY(-4px); box-shadow: 0 24px 48px -20px rgb(0 0 0 / .45); }
+  .photo-card:hover .photo-card__img { transform: scale(1.06); filter: brightness(1.06) saturate(1.05); }
+  .photo-card:hover .photo-card__glow { opacity: 1; }
+  .photo-card:hover .photo-card__arrow { transform: translateX(4px); background: rgb(var(--brand)); border-color: rgb(var(--brand)); color: rgb(var(--brand-dark)); }
+  .photo-card:hover .photo-card__line { transform: scaleX(1); }
+}
+.photo-card:focus-visible { outline: 3px solid rgb(var(--brand)); outline-offset: 3px; }
+.photo-card:focus-visible .photo-card__img { transform: scale(1.06); }
+.photo-card:focus-visible .photo-card__arrow { background: rgb(var(--brand)); color: rgb(var(--brand-dark)); }
+a.photo-card:active { transform: scale(.985); }
+@media (prefers-reduced-motion: reduce) {
+  .photo-card, .photo-card__img, .photo-card__arrow, .photo-card__line { transition: none; }
+  .photo-card:hover, a.photo-card:active { transform: none; }
+  .photo-card:hover .photo-card__img, .photo-card:focus-visible .photo-card__img { transform: none; }
+  .photo-card:hover .photo-card__arrow { transform: none; }
+}
+
+/* Etapas del proyecto (portada de /servicios): se iluminan una tras otra al entrar y luego en un ciclo lento. */
+.stage-tile .stage-bar { transform: scaleX(.18); transform-origin: left; }
+.stage-tile .photo-card__img { filter: brightness(.7) saturate(.9); animation: stage-img 9s ease-in-out calc(var(--i) * 1.5s + 1s) infinite; }
+@keyframes stage-img { 0%, 22%, 100% { filter: brightness(.7) saturate(.9); } 8%, 14% { filter: brightness(1.05) saturate(1.05); } }
+.stage-tile { animation: stage-light 9s ease-in-out calc(var(--i) * 1.5s + 1s) infinite; }
+.stage-tile .stage-bar { animation: stage-bar 9s ease-in-out calc(var(--i) * 1.5s + 1s) infinite; }
+@keyframes stage-light { 0%, 22%, 100% { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); } 8%, 14% { box-shadow: inset 0 0 0 1px rgb(var(--brand) / .7), 0 0 28px -6px rgb(var(--brand) / .55); } }
+@keyframes stage-bar { 0%, 22%, 100% { transform: scaleX(.18); } 8%, 14% { transform: scaleX(1); } }
+@media (hover: hover) { .stage-tile:hover .photo-card__img { filter: brightness(.95) saturate(1.05); } }
+@media (prefers-reduced-motion: reduce) { .stage-tile, .stage-tile .stage-bar, .stage-tile .photo-card__img { animation: none; } }
+
+/* Parallax sutil de las portadas fotográficas (components/parallax.tsx): solo escritorio y sin reduced-motion. */
+.parallax-layer { will-change: transform; }

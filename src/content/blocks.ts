@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SEGMENTS } from './segments';
-import { FAQ } from './landings';
+import { EPC_STEPS, FAQ } from './landings';
 
 /**
  * Registro de bloques de contenido editables (tabla `content_blocks`).
@@ -29,6 +29,9 @@ export const blockKey = (page: string, slot: string) => `${page}.${slot}`;
 
 const t = (key: string, label: string, max: number, extra: Partial<TextField> = {}): TextField => ({ key, label, type: 'text', max, required: true, ...extra });
 const ta = (key: string, label: string, max: number, extra: Partial<TextField> = {}): TextField => ({ key, label, type: 'textarea', max, required: true, ...extra });
+/** Foto de fondo opcional de una tarjeta: sin ella se usa una foto de un proyecto publicado. */
+const bg = (key: string, label: string, hint?: string): ImageField => ({ key, label: `${label} (opcional)`, type: 'image', hint: [hint, 'Horizontal, mínimo 1600 px de ancho; se optimiza al cargarla y se oscurece para que el texto se lea.'].filter(Boolean).join(' ') });
+const BG_NOTE = 'Sin foto cargada se usa automáticamente una foto de un proyecto publicado.';
 const NO_CLAIMS = 'No incluyas cifras, certificaciones ni relaciones con marcas sin respaldo documental.';
 
 const segmentBlock = (slug: 'residencial' | 'comercial' | 'industrial'): BlockDef => {
@@ -105,15 +108,25 @@ export const BLOCKS: BlockDef[] = [
   },
   {
     page: 'home', slot: 'segments', group: 'Página de inicio', label: 'Inicio · Unidades de negocio', path: '/',
-    description: 'Encabezado de las tres tarjetas. El texto de cada tarjeta es la introducción de su página de soluciones.',
-    fields: [t('eyebrow', 'Antetítulo', 50), t('title', 'Título', 90)],
-    fallback: { eyebrow: 'Unidades de negocio', title: 'Una solución energética para cada escala.' },
+    description: 'Encabezado y fotos de fondo de las tres tarjetas. El texto de cada tarjeta es la introducción de su página de soluciones. ' + BG_NOTE,
+    fields: [
+      t('eyebrow', 'Antetítulo', 50), t('title', 'Título', 90),
+      bg('image_residencial', 'Foto de fondo · Residencial', 'Vivienda con paneles solares.'),
+      bg('image_comercial', 'Foto de fondo · Comercial', 'Comercio, hotel o edificio con paneles.'),
+      bg('image_industrial', 'Foto de fondo · Industrial', 'Planta o nave industrial con paneles.'),
+    ],
+    fallback: { eyebrow: 'Unidades de negocio', title: 'Una solución energética para cada escala.', image_residencial: null, image_comercial: null, image_industrial: null },
   },
   {
     page: 'home', slot: 'benefits', group: 'Página de inicio', label: 'Inicio · Por qué Energy Solutions', path: '/',
+    description: 'Texto y los cuatro recuadros con foto de fondo. ' + BG_NOTE,
     fields: [
       t('eyebrow', 'Antetítulo', 50), t('title', 'Título', 90), ta('text', 'Texto', 500, { hint: NO_CLAIMS }),
       { key: 'items', label: 'Beneficios', type: 'items', minItems: 4, maxItems: 4, itemLabel: 'Beneficio', fields: [t('title', 'Título', 40), ta('text', 'Descripción', 140)], hint: 'Exactamente 4 (cada uno lleva su ícono). ' + NO_CLAIMS },
+      bg('image1', 'Foto de fondo · Beneficio 1', 'Ej.: monitoreo y análisis energético.'),
+      bg('image2', 'Foto de fondo · Beneficio 2', 'Ej.: baterías industriales o sistemas BESS.'),
+      bg('image3', 'Foto de fondo · Beneficio 3', 'Ej.: construcción de una planta fotovoltaica.'),
+      bg('image4', 'Foto de fondo · Beneficio 4', 'Ej.: inversores, módulos o equipos.'),
     ],
     fallback: {
       eyebrow: 'Por qué Energy Solutions', title: 'Ingeniería que se traduce en rentabilidad.',
@@ -124,12 +137,22 @@ export const BLOCKS: BlockDef[] = [
         { title: 'Capacidad EPC', text: 'Desde sistemas residenciales hasta centrales de varios megavatios.' },
         { title: 'Respaldo tecnológico', text: 'Equipos de fabricantes reconocidos con garantías documentadas.' },
       ],
+      image1: null, image2: null, image3: null, image4: null,
     },
   },
   {
     page: 'home', slot: 'cta', group: 'Página de inicio', label: 'Inicio · Llamado final', path: '/',
     fields: [ta('title', 'Título', 90), ta('text', 'Texto', 220)],
     fallback: { title: '¿Cuánto puedes ahorrar con energía solar?', text: 'Recibe tu propuesta solar con la potencia recomendada, la inversión, el ahorro estimado y el retorno simple, lista en PDF.' },
+  },
+  {
+    page: 'servicios', slot: 'hero', group: 'Servicios', label: 'Servicios · Portada y etapas del proyecto', path: '/servicios',
+    description: 'Foto panorámica de la portada de /servicios y fotos de fondo de los seis recuadros de etapas. La foto de cada servicio se cambia en Servicios. ' + BG_NOTE,
+    fields: [
+      bg('image', 'Foto panorámica de la portada', 'Ingeniería o construcción energética, horizontal, mínimo 1600 px de ancho.'),
+      ...EPC_STEPS.map((st, i) => bg(`stage${i + 1}`, `Foto de fondo · ${String(i + 1).padStart(2, '0')} ${st.title}`)),
+    ],
+    fallback: { image: null, ...Object.fromEntries(EPC_STEPS.map((_, i) => [`stage${i + 1}`, null])) },
   },
   segmentBlock('residencial'), segmentBlock('comercial'), segmentBlock('industrial'),
   ...segmentExtras('residencial'), ...segmentExtras('comercial'), ...segmentExtras('industrial'),
