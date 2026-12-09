@@ -10,7 +10,7 @@ import { getBlock } from '@/lib/content';
 import { HeroBackdrop, HeroSparks } from '@/components/hero-backdrop';
 import { PhotoLayers } from '@/components/photo-card';
 import { PointerGlow } from '@/components/pointer-glow';
-import { ILLUSTRATIONS, photoPicker, photoPool } from '@/lib/services/visuals';
+import { VENTAJAS, fondo } from '@/lib/services/visuals';
 
 export const revalidate = 300;
 
@@ -28,15 +28,9 @@ export default async function Home() {
   const CALC_ICONS = [IconPanel, IconChart, IconShield];
   const verified = stats.filter((s) => s.verified);
   // Destacados primero; si Gerencia aún no marca ninguno, los publicados de mayor potencia.
-  // Fotos de fondo: la cargada en el panel; si no, una foto real de un proyecto publicado (sin repetir); si no, una ilustración.
-  const take = photoPicker(photoPool(projects));
-  const segPhotos = SEGMENTS.map((s) => take(segs.image(`image_${s.slug}`)?.url, photoPool(projects, s.slug)) ?? ILLUSTRATIONS[s.slug]);
-  const benefitPhotos = [
-    benefits.image('image1')?.url ?? ILLUSTRATIONS.monitoreo,
-    benefits.image('image2')?.url ?? ILLUSTRATIONS.baterias,
-    take(benefits.image('image3')?.url, photoPool(projects, 'industrial')) ?? take(),
-    take(benefits.image('image4')?.url) ?? ILLUSTRATIONS.comercial,
-  ];
+  // Fondos: la imagen cargada en el panel; si no, el fondo ilustrativo de public/fondos; si no, el fondo gráfico.
+  const segPhotos = SEGMENTS.map((s) => fondo(segs.image(`image_${s.slug}`)?.url, `unidades/${s.slug}`));
+  const benefitPhotos = VENTAJAS.map((v, i) => fondo(benefits.image(`image${i + 1}`)?.url, `ventajas/${v}`));
   const featured = (projects.some((p) => p.featured) ? projects.filter((p) => p.featured) : [...projects].sort((a, b) => (b.capacity_kwp ?? 0) - (a.capacity_kwp ?? 0))).slice(0, 3);
 
   return (

@@ -7,7 +7,7 @@ import { EPC_STEPS } from '@/content/landings';
 import { getBlock } from '@/lib/content';
 import { PhotoLayers } from '@/components/photo-card';
 import { PointerGlow } from '@/components/pointer-glow';
-import { photoPicker, photoPool } from '@/lib/services/visuals';
+import { ETAPAS, fondo } from '@/lib/services/visuals';
 import type React from 'react';
 
 export const metadata = { title: 'Servicios de ingeniería solar y eléctrica', description: 'Ingeniería fotovoltaica, EPC, O&M, termografía, auditorías energéticas, subestaciones y capacitación técnica en Ecuador.', alternates: { canonical: '/servicios' } };
@@ -17,14 +17,13 @@ const SEG = { residencial: ['Residencial', IconHome], comercial: ['Comercial', I
 
 export default async function Page() {
   const store = getStore();
-  const [rows, projects, hero] = await Promise.all([store.listServiceRows(), store.listProjects(), getBlock('servicios', 'hero')]);
+  const [rows, hero] = await Promise.all([store.listServiceRows(), getBlock('servicios', 'hero')]);
   const services = publicServices(rows);
-  // Foto cargada en el panel (bloque «Servicios · Portada y etapas» o la imagen de cada servicio); si no, fotos reales
-  // de proyectos publicados, sin repetir entre la portada, las etapas y las tarjetas.
-  const take = photoPicker(photoPool(projects));
-  const heroPhoto = take(hero.image('image')?.url, photoPool(projects, 'industrial'));
-  const stagePhotos = EPC_STEPS.map((_, i) => take(hero.image(`stage${i + 1}`)?.url));
-  const servicePhotos = services.map((s) => take(s.cover));
+  // Fondos: la imagen cargada en el panel (bloque «Servicios · Portada y etapas» o la imagen de cada servicio); si no,
+  // el fondo ilustrativo de public/fondos; si no, el fondo gráfico. Nunca fotos de proyectos.
+  const heroPhoto = fondo(hero.image('image')?.url, 'servicios/portada');
+  const stagePhotos = ETAPAS.map((e, i) => fondo(hero.image(`stage${i + 1}`)?.url, `etapas/${e}`));
+  const servicePhotos = services.map((s) => fondo(s.cover, `servicios/${s.slug}`));
   return (
     <>
       <PageHero
@@ -59,14 +58,14 @@ export default async function Page() {
                   <span className="font-display self-start rounded-full bg-white/90 px-2.5 py-1 text-xs font-extrabold text-brand-dark">{String(i + 1).padStart(2, '0')}</span>
                   <h2 className="font-display text-xl font-bold leading-snug [overflow-wrap:anywhere] sm:text-2xl">{s.name}</h2>
                 </div>
-                <div className="flex flex-1 flex-col p-6">
+                <div className="flex flex-1 flex-col px-5 pb-4 pt-4 sm:px-6">
                   {s.summary && <p className="text-[15px] leading-relaxed text-muted">{s.summary}</p>}
                   {s.segments.length > 0 && (
-                    <ul className="mt-4 flex flex-wrap gap-1.5" aria-label="Aplica a">
+                    <ul className={`${s.summary ? 'mt-3' : ''} flex flex-wrap gap-1.5`} aria-label="Aplica a">
                       {s.segments.map((g) => { const [label, Icon] = SEG[g]; return <li key={g} className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-1 text-xs font-semibold text-ink/75"><Icon className="h-3.5 w-3.5" />{label}</li>; })}
                     </ul>
                   )}
-                  <span className="mt-auto inline-flex items-center gap-3 pt-5 text-[15px] font-semibold">
+                  <span className="mt-auto inline-flex items-center gap-3 pt-3 text-[15px] font-semibold">
                     Ver servicio
                     <span className="photo-card__arrow grid h-9 w-9 place-items-center rounded-full border border-line"><IconArrow className="h-4 w-4" /></span>
                   </span>

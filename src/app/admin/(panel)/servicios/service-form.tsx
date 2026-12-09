@@ -80,7 +80,7 @@ export function ServiceForm({ service: s }: { service: ServiceRecord | null }) {
                 <IconBtn label={newCover ? 'Descartar la imagen nueva' : 'Quitar la imagen'} onClick={() => { if (newCover) { URL.revokeObjectURL(newCover.url); setNewCover(null); } else setCover(null); }}>✕</IconBtn>
               </div>
             </div>
-          ) : <p className="text-sm text-muted">Sin imagen.</p>}
+          ) : <p className="text-sm text-muted">Sin imagen: se usa el fondo ilustrativo del servicio (public/fondos) o el fondo gráfico. Usa una imagen 16:9 sin texto ni logos, no una foto de proyecto.</p>}
           <div className="min-w-[14rem] flex-1">
             <label htmlFor={f('cover')} className="label">{cover || newCover ? 'Reemplazar imagen' : 'Cargar imagen'}</label>
             <input id={f('cover')} type="file" accept="image/jpeg,image/png,image/webp" className={FILE_INPUT} onChange={async (e) => {

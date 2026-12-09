@@ -1,7 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { db, expect, expectNoOverflow, isMobile, staffLogin, test } from './helpers';
 
 // Fotos de fondo administrables (bloque «Servicios · Portada y etapas»): cargar, reemplazar y quitar desde el panel;
-// sin foto cargada la página cae a las fotos de proyectos publicados o al fondo gráfico.
+// sin imagen cargada la página usa el fondo ilustrativo de public/fondos o el fondo gráfico (nunca fotos de proyectos).
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAbklEQVR4nO3ZMQrAIAxA0aZ4RY/j1ON4yLg6tkj5BP6bI+ST0cjMq7KbXuCUATQDaAbQ2tcH8cw/9tjl6O+Hy1/AAJoBNANoBtAMoBlAM4BmAM0AmgE0A2gG0AygGUAzgFY+IPzohhlAM4BWPmABO/EJW9U/0SkAAAAASUVORK5CYII=', 'base64');
 const heroImg = (page: import('@playwright/test').Page) => page.locator('section').first().locator('img').first();
 const block = () => db().content_blocks.find((b: { page: string; slot: string }) => b.page === 'servicios' && b.slot === 'hero');
@@ -35,7 +36,7 @@ test.describe('fotos de fondo', () => {
     await page.goto('/servicios');
     expect(await heroImg(page).getAttribute('src')).not.toBe(src);
 
-    // Quitar: la portada vuelve a la foto automática (proyectos publicados) o al fondo gráfico.
+    // Quitar: la portada vuelve al fondo ilustrativo o al fondo gráfico.
     await page.goto('/admin/contenido/servicios/hero', { waitUntil: 'networkidle' });
     await page.getByRole('button', { name: 'Quitar la imagen' }).first().click();
     await save();
@@ -47,7 +48,11 @@ test.describe('fotos de fondo', () => {
     await page.goto('/', { waitUntil: 'networkidle' });
     for (const s of ['residencial', 'comercial', 'industrial']) await expect(page.locator(`#soluciones a[href="/soluciones/${s}"]`)).toBeVisible();
     await expectNoOverflow(page);
+    // Sin imágenes cargadas ni archivos en public/fondos, las tarjetas no toman fotos de proyectos: fondo gráfico.
+    const fondos: string[] = JSON.parse(readFileSync('src/content/fondos-disponibles.json', 'utf8'));
+    if (!fondos.length) await expect(page.locator('#soluciones img')).toHaveCount(0);
     await page.goto('/servicios', { waitUntil: 'networkidle' });
+    if (!fondos.length) await expect(page.locator('main a[href^="/servicios/"] img')).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Etapas de un proyecto' }).getByRole('listitem')).toHaveCount(6);
     await expectNoOverflow(page);
   });

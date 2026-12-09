@@ -30,8 +30,8 @@ export const blockKey = (page: string, slot: string) => `${page}.${slot}`;
 const t = (key: string, label: string, max: number, extra: Partial<TextField> = {}): TextField => ({ key, label, type: 'text', max, required: true, ...extra });
 const ta = (key: string, label: string, max: number, extra: Partial<TextField> = {}): TextField => ({ key, label, type: 'textarea', max, required: true, ...extra });
 /** Foto de fondo opcional de una tarjeta: sin ella se usa una foto de un proyecto publicado. */
-const bg = (key: string, label: string, hint?: string): ImageField => ({ key, label: `${label} (opcional)`, type: 'image', hint: [hint, 'Horizontal, mínimo 1600 px de ancho; se optimiza al cargarla y se oscurece para que el texto se lea.'].filter(Boolean).join(' ') });
-const BG_NOTE = 'Sin foto cargada se usa automáticamente una foto de un proyecto publicado.';
+const bg = (key: string, label: string, hint?: string): ImageField => ({ key, label: `${label} (opcional)`, type: 'image', hint: [hint, 'Imagen ilustrativa 16:9 (1920×1080), sin texto ni logos; se optimiza al cargarla. No uses fotos de proyectos: esas van en Proyectos.'].filter(Boolean).join(' ') });
+const BG_NOTE = 'Sin imagen cargada se usa el fondo ilustrativo del sitio (public/fondos) o, si no existe, el fondo gráfico de la marca.';
 const NO_CLAIMS = 'No incluyas cifras, certificaciones ni relaciones con marcas sin respaldo documental.';
 
 const segmentBlock = (slug: 'residencial' | 'comercial' | 'industrial'): BlockDef => {
@@ -149,7 +149,7 @@ export const BLOCKS: BlockDef[] = [
     page: 'servicios', slot: 'hero', group: 'Servicios', label: 'Servicios · Portada y etapas del proyecto', path: '/servicios',
     description: 'Foto panorámica de la portada de /servicios y fotos de fondo de los seis recuadros de etapas. La foto de cada servicio se cambia en Servicios. ' + BG_NOTE,
     fields: [
-      bg('image', 'Foto panorámica de la portada', 'Ingeniería o construcción energética, horizontal, mínimo 1600 px de ancho.'),
+      bg('image', 'Foto panorámica de la portada', 'Ingeniería o construcción energética a gran escala.'),
       ...EPC_STEPS.map((st, i) => bg(`stage${i + 1}`, `Foto de fondo · ${String(i + 1).padStart(2, '0')} ${st.title}`)),
     ],
     fallback: { image: null, ...Object.fromEntries(EPC_STEPS.map((_, i) => [`stage${i + 1}`, null])) },

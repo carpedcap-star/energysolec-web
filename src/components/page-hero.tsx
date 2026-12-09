@@ -16,8 +16,8 @@ export function PageHero({ eyebrow, title, lead, children, aside, image }: { eye
       {image ? (
         <>
           <Parallax><Image src={image} alt="" fill priority sizes="100vw" className="object-cover" /></Parallax>
-          <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-brand-dark via-brand-dark/80 to-brand-dark/35" />
-          <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-brand-dark to-transparent" />
+          <div aria-hidden className="absolute inset-0 -z-10 bg-gradient-to-r from-brand-dark/90 via-brand-dark/60 to-brand-dark/10" />
+          <div aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-32 bg-gradient-to-t from-brand-dark/80 to-transparent" />
         </>
       ) : <HeroBackdrop />}
       <div className={`container-site grid gap-10 pb-14 pt-32 lg:pb-16 lg:pt-36 ${aside ? 'lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center xl:gap-14' : ''}`}>

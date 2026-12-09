@@ -1,0 +1,7 @@
+Fondos ilustrativos de las tarjetas (imágenes generadas, 16:9, sin texto, marcas de agua ni logos).
+NO coloques aquí fotos de proyectos: esas se muestran solo en Proyectos y en el blog.
+
+Lista de archivos y descripción: src/content/fondos.ts
+Para cargarlos (desde la raíz del repositorio):
+  node scripts/optimizar-fondos.mjs <carpeta-con-las-imágenes>
+El script recorta a 1920×1080, convierte a WebP, los guarda aquí y actualiza src/content/fondos-disponibles.json.

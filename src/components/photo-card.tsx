@@ -16,8 +16,8 @@ export function PhotoLayers({ src, sizes, priority, shade = 'bottom' }: {
         ? <Image src={src} alt="" fill sizes={sizes} priority={priority} className="photo-card__img -z-10 object-cover" />
         : <div aria-hidden className="absolute inset-0 -z-10 bg-brand-dark bg-[radial-gradient(ellipse_at_85%_0%,rgb(var(--brand)/.28),transparent_55%),radial-gradient(ellipse_at_0%_100%,rgb(var(--accent)/.45),transparent_60%)]" />}
       <div aria-hidden className={`absolute inset-0 -z-10 ${shade === 'bottom'
-        ? 'bg-gradient-to-t from-brand-dark via-brand-dark/70 to-brand-dark/10'
-        : 'bg-gradient-to-br from-brand-dark/90 via-brand-dark/75 to-brand-dark/45'}`} />
+        ? 'bg-gradient-to-t from-brand-dark/90 via-brand-dark/35 to-transparent'
+        : 'bg-gradient-to-t from-brand-dark/85 via-brand-dark/45 to-brand-dark/15'}`} />
       <div aria-hidden className="photo-card__glow absolute inset-0 -z-10" />
     </>
   );
