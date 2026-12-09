@@ -528,14 +528,39 @@ export async function saveBlogAiConfigAction(_: unknown, fd: FormData): Promise<
 }
 
 /** «Generar ahora el artículo de esta semana»: respeta la regla de uno por semana y el tope mensual. */
-export async function runWeeklyBlogNowAction(_: unknown, _fd: FormData): Promise<{ error?: string; ok?: string }> {
+export async function runWeeklyBlogNowAction(_: unknown, _fd: FormData): Promise<{ error?: string; ok?: string; info?: string }> {
   const staff = await requireStaff('blog');
   if (!(await guard(`blog_ai_week:${staff.id}`, 4, 3600))) return { error: 'Espera unos minutos antes de volver a intentarlo.' };
   const r = await runWeeklyBlog(new Date(), { force: true, actor: { id: staff.id, name: staff.full_name } });
   revalidatePath('/admin/blog'); revalidatePath('/admin/blog/automatizacion');
   if ('error' in r) return { error: String(r.error) };
+  if ('articulo' in r) return { info: `El artículo de esta semana ya está disponible: «${r.articulo}» (${r.estado}). Revísalo en el Blog.` };
   if ('omitido' in r) return { error: `No se generó: ${r.omitido}.` };
   return { ok: `Artículo «${r.generado}» guardado como ${r.estado}.` };
+}
+
+/**
+ * «Regenerar borrador con datos actualizados»: reescribe el MISMO borrador generado con IA (misma URL, sin duplicar)
+ * con los datos vigentes de proyectos y marcas. No toca artículos publicados y respeta el tope mensual.
+ */
+export async function regenerateDraftAction(postId: string, _: unknown, _fd: FormData): Promise<{ error?: string; ok?: string }> {
+  const staff = await requireStaff('blog');
+  if (!(await guard(`blog_ai:${staff.id}`, 6, 3600))) return { error: 'Generaste varios artículos en la última hora. Espera un momento para controlar el consumo.' };
+  const store = getStoreAs(staff.id);
+  const post = await store.getPostRecord(postId);
+  if (!post) return { error: 'El artículo ya no existe.' };
+  if (post.published) return { error: 'El artículo ya está publicado: retíralo de la publicación antes de regenerarlo.' };
+  const { config, runs } = await loadBlogAi(store);
+  const prev = runs.find((r) => r.post_id === post.id && r.status === 'ok');
+  const topic = prev && topicById(prev.topic);
+  if (!prev || !topic) return { error: 'Solo se pueden regenerar artículos creados con IA.' };
+  const r = await generateArticle({
+    kind: 'manual', week: weekKey(new Date()), topic: topic.id, subject: prev.subject, length: config.length, autoPublish: false,
+    projects: config.projects, brands: config.brands, actor: { id: staff.id, name: staff.full_name }, replace: { id: post.id, slug: post.slug },
+  });
+  if (!r.ok) return { error: r.error };
+  revalidatePath(`/admin/blog/${post.id}`); revalidatePath('/admin/blog'); revalidatePath('/admin/blog/automatizacion');
+  return { ok: 'Borrador regenerado con los datos actuales. Revisa las observaciones antes de publicar.' };
 }
 
 /** Imagen dentro del artículo: se sube y se devuelve su URL para insertarla en el Markdown. */

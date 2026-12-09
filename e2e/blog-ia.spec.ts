@@ -24,6 +24,15 @@ test.describe('blog con IA', () => {
     expect(post.body_md).toContain('(/calculadora)');
     expect((await page.request.get(`/blog/${post.slug}`)).status()).toBe(404);
 
+    // Regenerar el borrador con datos actualizados: mismo artículo y misma URL, sin duplicar.
+    const before = db().posts.length;
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Regenerar borrador con datos actualizados' }).click();
+    await expect(page.getByText('Borrador regenerado con los datos actuales.')).toBeVisible({ timeout: 60_000 });
+    expect(db().posts.length).toBe(before);
+    expect(db().posts.find((p: { id: string }) => p.id === post.id)).toMatchObject({ slug: post.slug, published: false });
+    await page.reload();
+
     // Edición y programación a futuro.
     await page.getByLabel('Título *').fill('Eficiencia energética en cámaras de frío');
     await page.getByLabel('Palabras clave').fill('eficiencia energética, cadena de frío');
@@ -66,7 +75,10 @@ test.describe('blog con IA', () => {
     await page.reload();
     await expect(page.getByRole('cell', { name: /^Semanal/ })).toHaveCount(1);
     await page.getByRole('button', { name: 'Generar ahora el artículo de esta semana' }).click();
-    await expect(page.getByText('No se generó: el artículo de esta semana ya se generó.')).toBeVisible({ timeout: 30_000 });
+    // Aviso informativo (no un error).
+    const notice = page.getByRole('status').filter({ hasText: 'El artículo de esta semana ya está disponible' });
+    await expect(notice).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/No se generó/)).toHaveCount(0);
 
     // La revisión horaria del cron no duplica ni registra ejecuciones vacías.
     const r = await request.get('/api/cron?tareas=blog', { headers: cronHeaders });

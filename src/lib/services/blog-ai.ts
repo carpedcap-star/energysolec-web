@@ -283,7 +283,8 @@ export type Finalized = { input: BlogPostInput; notes: string[]; usedSources: So
 export function finalizeArticle(out: ArticleOut, o: {
   ctx: BlogContext; sources: Source[]; research: string; existingSlugs: string[]; covers: Record<string, string>; topic: Topic; now: Date;
 }): Finalized {
-  const notes = [...out.review_notes.map((n) => n.trim()).filter(Boolean)];
+  const modelNotes = out.review_notes.map((n) => n.trim()).filter(Boolean);
+  const notes = [...modelNotes];
   const allowedInternal = new Set(['/calculadora', '/contacto', '/servicios', '/cotizacion-industrial', '/proyectos', '/marcas', '/financiamiento', '/blog',
     '/soluciones/residencial', '/soluciones/comercial', '/soluciones/industrial',
     ...o.ctx.services.map((s) => `/servicios/${s.slug}`), ...o.ctx.projects.map((p) => `/proyectos/${p.slug}`), ...o.ctx.recent.map((r) => `/blog/${r.slug}`)]);
@@ -307,6 +308,17 @@ export function finalizeArticle(out: ArticleOut, o: {
   if (o.topic.web && !used.length) notes.push('El tema requiere fuentes externas y el artículo no cita ninguna.');
   for (const p of o.ctx.projects) for (const w of p.warnings) if (body.includes(p.title) || out.cover_project_slug === p.slug) notes.push(`Dato del registro por revisar: ${w}`);
 
+  // Fotos reales de los proyectos publicados que el artículo menciona (galería; la portada ya va arriba).
+  const mentioned = o.ctx.projects.filter((p) => body.includes(p.title) || body.includes(`/proyectos/${p.slug}`) || out.cover_project_slug === p.slug);
+  const photos = mentioned.flatMap((p) => p.gallery.filter((u) => u !== p.cover).slice(0, 1)
+    .map((u) => `![${clip(`${p.title}${p.city ? ` · ${p.city}` : ''}`, 120).replace(/[[\]]/g, '')}](${u})`)).slice(0, 2);
+  if (photos.length) {
+    const parts = body.split(/\n(?=## )/);
+    // Una foto después de cada una de las primeras secciones (nunca antes de la entradilla).
+    photos.forEach((ph, i) => { const at = Math.min(i + 1, parts.length - 1); parts[at] = `${parts[at].trimEnd()}\n\n${ph}\n`; });
+    body = parts.join('\n');
+  }
+
   const cta = CTAS[out.cta];
   body += `\n\n---\n\n**${clip(out.cta_text, 220)}** [${cta.label}](${cta.href})`;
   if (used.length) {
@@ -316,8 +328,9 @@ export function finalizeArticle(out: ArticleOut, o: {
 
   let slug = slugify(out.slug || out.title).slice(0, 90).replace(/-+$/, '') || slugify(out.title).slice(0, 90);
   if (o.existingSlugs.includes(slug)) { let i = 2; while (o.existingSlugs.includes(`${slug}-${i}`)) i++; slug = `${slug}-${i}`; }
-  const cover = out.cover_project_slug && o.covers[out.cover_project_slug] ? o.covers[out.cover_project_slug] : null;
-  if (out.cover_project_slug && !cover) notes.push(`El proyecto «${out.cover_project_slug}» no tiene foto autorizada: el artículo queda sin portada.`);
+  const fallback = mentioned.find((p) => o.covers[p.slug]);
+  const cover = out.cover_project_slug && o.covers[out.cover_project_slug] ? o.covers[out.cover_project_slug] : fallback ? o.covers[fallback.slug] : null;
+  if (out.cover_project_slug && !o.covers[out.cover_project_slug]) notes.push(`El proyecto «${out.cover_project_slug}» no tiene foto autorizada${cover ? '' : ': el artículo queda sin portada'}.`);
 
   const input: BlogPostInput = {
     slug, title: clip(out.title, 140), excerpt: clip(out.excerpt, 300), body_md: body.slice(0, 60_000),
@@ -326,6 +339,27 @@ export function finalizeArticle(out: ArticleOut, o: {
     seo_keywords: [...new Set(out.keywords.map((k) => k.trim().toLowerCase()).filter((k) => k && k.length <= 60))].slice(0, 10),
     author_name: CORPORATE_AUTHOR, published: false, published_at: null, cover_id: cover,
   };
-  return { input, notes: [...new Set(notes)], usedSources: used, safeToPublish: notes.length === 0 };
+  const finalNotes = dedupeNotes(notes.slice(modelNotes.length), modelNotes);
+  return { input, notes: finalNotes, usedSources: used, safeToPublish: finalNotes.length === 0 };
+}
+/**
+ * Observaciones sin repetir: primero las del sistema (precisas), luego las del modelo que no digan lo mismo.
+ * Dos notas se consideran iguales si comparten casi todas sus palabras significativas o sus mismas cifras.
+ */
+export function dedupeNotes(system: string[], model: string[]): string[] {
+  const words = (n: string) => new Set(n.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]{4,}|\d+(?:[.,]\d+)*/g) ?? []);
+  const nums = (n: string) => new Set(n.match(/\d+(?:[.,]\d+)*/g)?.map((x) => x.replace(/[.,]/g, '')).filter((x) => x.length >= 3) ?? []);
+  const kept: { text: string; w: Set<string>; n: Set<string> }[] = [];
+  for (const text of new Set(system)) kept.push({ text, w: words(text), n: nums(text) });
+  for (const text of model) {
+    const w = words(text), n = nums(text);
+    const dup = kept.some((k) => {
+      const common = [...w].filter((x) => k.w.has(x)).length;
+      const sameNums = n.size > 0 && [...n].every((x) => k.n.has(x));
+      return common / Math.max(1, Math.min(w.size, k.w.size)) >= 0.7 || sameNums;
+    });
+    if (!dup) kept.push({ text, w, n });
+  }
+  return kept.map((k) => k.text);
 }
 const hostOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };

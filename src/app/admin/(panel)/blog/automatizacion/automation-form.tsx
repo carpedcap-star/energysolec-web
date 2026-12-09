@@ -76,6 +76,7 @@ export function RunNowButton() {
     <form action={dispatch} className="flex flex-wrap items-center gap-3">
       <button className="btn-ghost !py-2 text-sm" disabled={pending}>{pending ? 'Generando… (1 a 3 minutos)' : 'Generar ahora el artículo de esta semana'}</button>
       {!pending && state?.ok && <p role="status" className="text-sm text-green-700">{state.ok}</p>}
+      {!pending && state?.info && <p role="status" className="rounded-xl border border-brand-accent/30 bg-brand-accent/5 px-3 py-2 text-sm text-ink">{state.info}</p>}
       {!pending && state?.error && <p role="alert" className="text-sm text-red-700">{state.error}</p>}
     </form>
   );

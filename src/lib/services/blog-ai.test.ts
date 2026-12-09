@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Project } from '../data/types';
 import {
   BLOG_TOPICS, buildContext, GENERATOR_VERSION, costOf, DEFAULT_CONFIG, eligibleTopics, finalizeArticle, parseConfigForm, pickWeeklyTopic, projectWarnings,
-  readConfig, slotOf, unsupportedNumbers, weekKey, weeklyDue, type ArticleOut, type BlogAiRun, type BlogContext,
+  dedupeNotes, readConfig, slotOf, unsupportedNumbers, weekKey, weeklyDue, type ArticleOut, type BlogAiRun, type BlogContext,
 } from './blog-ai';
 import { PostSchema } from './blog';
 
@@ -118,6 +118,25 @@ describe('blog con IA: nada inventado', () => {
     expect(r.notes.join(' ')).toMatch(/enlace no verificado.*ejemplo\.com/);
     expect(r.notes.join(' ')).toMatch(/Cifras sin respaldo.*40/);
     expect(r.safeToPublish).toBe(false);
+  });
+  it('inserta fotos reales de los proyectos mencionados y usa su portada si el modelo no eligió una', () => {
+    const ctx = ctxOf([project({ gallery: ['/x.jpg', '/g1.jpg', '/g2.jpg'] })]);
+    const r = fin(out({ cover_project_slug: null, body_md: 'Entradilla sobre EMPACRECI – Planta Fotovoltaica Industrial 1.25 MWP.\n\n## Ingeniería\n\nDiseño.\n\n## Ejecución\n\nObra.' }), { ctx });
+    expect(r.input.cover_id).toBe('m1');
+    expect(r.input.body_md).toContain('## Ingeniería\n\nDiseño.\n\n![EMPACRECI – Planta Fotovoltaica Industrial 1.25 MWP · Guayaquil](/g1.jpg)\n\n## Ejecución');
+    expect(r.input.body_md).not.toContain('](/x.jpg)'); // la portada no se repite dentro del texto
+    expect(r.input.body_md.indexOf('/g1.jpg')).toBeGreaterThan(r.input.body_md.indexOf('Entradilla'));
+    // Sin mencionar el proyecto, no hay fotos.
+    expect(fin(out({ cover_project_slug: null, body_md: 'Texto general.\n\n## Sección\n\nAlgo.' }), { ctx }).input.body_md).not.toContain('![');
+  });
+  it('no repite observaciones: las del modelo que dicen lo mismo que las del sistema se descartan', () => {
+    const sys = ['Dato del registro por revisar: EMPACRECI: el ahorro anual (USD 1584000) equivale a más de USD 0,30 por kWh generado: revisa la cifra.',
+      'Se quitó un enlace no verificado: https://a.com/x', 'Se quitó un enlace no verificado: https://b.com/y'];
+    const model = ['Revisar el ahorro anual de USD 1.584.000, parece alto.', 'Confirmar la fecha de puesta en marcha con el cliente.', 'Confirmar la fecha de puesta en marcha con el cliente.'];
+    expect(dedupeNotes(sys, model)).toEqual([...sys, 'Confirmar la fecha de puesta en marcha con el cliente.']);
+    const r = fin(out({ review_notes: ['Verificar la potencia de inversores de 125 kW frente a la capacidad.'] }), { ctx: ctxOf([project({ inverter_kw: 125 })]) });
+    expect(r.notes).toHaveLength(1);
+    expect(r.notes[0]).toMatch(/^Dato del registro por revisar: .*125 kW/);
   });
   it('un tema de actualidad sin fuentes no se publica solo', () => {
     const r = fin(out({ body_md: 'La movilidad eléctrica avanza en el país y abre oportunidades para cargar con energía solar propia.' }), { topic: BLOG_TOPICS[5] });
