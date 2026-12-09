@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
  * Optimiza los fondos ilustrativos de las tarjetas (unidades de negocio, servicios, ventajas, etapas y portada de
- * /servicios) y los guarda en public/fondos/<carpeta>/<nombre>.webp a 1920×1080 (16:9, recorte centrado).
+ * /servicios) y los guarda en public/fondos/<carpeta>/<nombre>.webp en 16:9 (recorte centrado), como máximo 1920×1080.
+ * Nunca amplía: una imagen pequeña queda en su tamaño. Un WebP que ya es 16:9 y no supera 1920 px se copia sin recomprimir.
  * Uso: node scripts/optimizar-fondos.mjs <carpeta-con-las-imágenes-originales>
  * Cada imagen se busca por su clave (lista en src/content/fondos.ts), sin importar la extensión (.png, .jpg, .webp):
  *   - con subcarpetas:  servicios/termografia.png
  *   - o plano, con guion: servicios-termografia.png
  * Al final actualiza src/content/fondos-disponibles.json (las tarjetas solo usan los archivos que existen).
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 
@@ -29,8 +30,15 @@ if (src) {
     if (!f) { console.log(`· falta ${key}`); continue; }
     const dest = path.join(out, `${key}.webp`);
     mkdirSync(path.dirname(dest), { recursive: true });
-    const info = await sharp(path.join(src, f)).rotate().resize(1920, 1080, { fit: 'cover', position: 'centre' }).webp({ quality: 80 }).toFile(dest);
-    console.log(`✓ ${key}.webp · ${Math.round(info.size / 1024)} KB`);
+    const file = path.join(src, f);
+    const { width = 0, height = 0, format } = await sharp(file).metadata();
+    let w = width, h = height;
+    if (format === 'webp' && width <= 1920 && Math.abs(width / height - 16 / 9) < 0.01) copyFileSync(file, dest);
+    else {
+      w = Math.min(1920, width, Math.round((height * 16) / 9)); h = Math.round((w * 9) / 16);
+      await sharp(file).rotate().resize(w, h, { fit: 'cover', position: 'centre', withoutEnlargement: true }).webp({ quality: 85 }).toFile(dest);
+    }
+    console.log(`✓ ${key}.webp ${w}×${h}${w < 1280 ? ' · BAJA RESOLUCIÓN' : ''}`);
     n++;
   }
   console.log(`${n} de ${keys.length} imágenes procesadas.`);
